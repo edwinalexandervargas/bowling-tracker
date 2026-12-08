@@ -8,7 +8,8 @@ import { score } from '../scoring/scorer'
 import { PinDeck } from './PinDeck'
 import { Scoresheet } from './Scoresheet'
 import { SessionSetup } from './SessionSetup'
-import { primaryButton, secondaryButton, quietTextButton } from './styles'
+import { DeleteNightConfirm } from './DeleteNightConfirm'
+import { primaryButton, secondaryButton, quietTextButton, quietDangerButton } from './styles'
 
 // Layer 3, step 1: connect the EXISTING PinDeck to the store.
 // PinDeck itself is unchanged; this component is the only thing that knows about Zustand.
@@ -26,12 +27,37 @@ export function ScoreEntry() {
   const undoShot = useGameStore((s) => s.undoShot)
 
   const [error, setError] = useState<string | null>(null)
+  const [confirmingDelete, setConfirmingDelete] = useState(false)
 
   if (!activeEntry || !game) {
     return <SessionSetup />
   }
 
-  const { frameIndex, gameIndex } = activeEntry
+  const { frameIndex, gameIndex, sessionId } = activeEntry
+
+  // Undo on the left, Delete night on the right: far apart so a thumb can't
+  // hit the wrong one. Delete swaps the row for a confirm step.
+  const undo = () => {
+    undoShot()
+    setError(null)
+  }
+  const secondaryActions = (canUndo: boolean) =>
+    confirmingDelete ? (
+      <DeleteNightConfirm sessionId={sessionId} onDone={() => setConfirmingDelete(false)} />
+    ) : (
+      <div className="flex w-full max-w-xs items-center justify-between">
+        {canUndo ? (
+          <button type="button" onClick={undo} className={quietTextButton}>
+            Undo last shot
+          </button>
+        ) : (
+          <span />
+        )}
+        <button type="button" onClick={() => setConfirmingDelete(true)} className={quietDangerButton}>
+          Delete night
+        </button>
+      </div>
+    )
 
   // Game is over when the 10th frame is complete (derived, not stored)
   const isGameOver = isFrameComplete(game.frames[9]?.shots ?? [], 9)
@@ -50,15 +76,7 @@ export function ScoreEntry() {
             End session
           </button>
         </div>
-        <button
-          onClick={() => {
-            undoShot()
-            setError(null)
-          }}
-          className={quietTextButton}
-        >
-          Undo last shot
-        </button>
+        {secondaryActions(true)}
       </div>
     )
   }
@@ -105,17 +123,7 @@ export function ScoreEntry() {
           isFreshRack={isFreshRack}
         />
 
-        {game.frames.length > 0 && (
-          <button
-            onClick={() => {
-              undoShot()
-              setError(null)
-            }}
-            className={quietTextButton}
-          >
-            Undo last shot
-          </button>
-        )}
+        {secondaryActions(game.frames.length > 0)}
       </div>
     </div>
   )

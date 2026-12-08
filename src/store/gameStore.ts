@@ -61,6 +61,7 @@ type AppState = {
   startSession: (session: Session) => void
   startGame: () => void
   endSession: () => void
+  deleteSession: (sessionId: string) => void
   resetNights: () => void
 
   // Sync: write records downloaded from the account into the store
@@ -232,6 +233,18 @@ export const useGameStore = create<AppState>()(
       },
 
       endSession: () => set({ activeEntry: null }),
+
+      // Removes one night and all its games. If it's the night being bowled, entry
+      // ends too, so the Score tab goes back to session setup. Open to guests, like
+      // scoring. When signed in, the sync layer sees the removal and deletes the cloud copy.
+      deleteSession: (sessionId) => {
+        const state = get()
+        if (!state.sessions.some((s) => s.id === sessionId)) return
+        set({
+          sessions: state.sessions.filter((s) => s.id !== sessionId),
+          activeEntry: state.activeEntry?.sessionId === sessionId ? null : state.activeEntry,
+        })
+      },
 
       // Clears every night and season close. Arsenal, patterns and profile stay.
       // When signed in, the sync layer sees the removals and deletes the cloud copies too.

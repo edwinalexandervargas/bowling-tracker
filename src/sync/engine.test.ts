@@ -208,6 +208,23 @@ describe('syncOnce: two devices', () => {
     expect(pendingCount(phone.state.meta)).toBe(0)
   })
 
+  it('one night deleted on one device disappears from the other, and the rest stay', async () => {
+    const server = new FakeServer()
+    const phone = new Device(), laptop = new Device()
+    phone.edit(1, () => ({ sessions: [night('n1'), night('n2')] }))
+    await sync(phone, server)
+    await sync(laptop, server)
+
+    phone.edit(5, (d) => ({ sessions: d.sessions.filter((s) => s.id !== 'n2') }))   // what "Delete night" does
+    await sync(phone, server)
+    await sync(laptop, server)
+    await sync(phone, server)
+
+    for (const device of [phone, laptop]) expect(device.ids('sessions')).toEqual(['n1'])
+    expect(server.row('sessions', 'n2')!.deleted_at).not.toBeNull()
+    expect(pendingCount(phone.state.meta)).toBe(0)
+  })
+
   it('a record created and removed before it ever uploaded leaves no trace', async () => {
     const server = new FakeServer()
     const phone = new Device()

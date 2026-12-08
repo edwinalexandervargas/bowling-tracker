@@ -18,6 +18,8 @@ export const dangerButton = `${button} text-danger ring-1 ring-danger`
 export const textButton = 'inline-flex min-h-tap items-center px-2 text-sm font-medium text-accent'
 // The same, for actions that should stay in the background ("Undo last shot").
 export const quietTextButton = 'inline-flex min-h-tap items-center px-2 text-sm font-medium text-muted underline underline-offset-4'
+// A background action that destroys something ("Delete night"); always behind a confirm step.
+export const quietDangerButton = 'inline-flex min-h-tap items-center px-2 text-sm font-medium text-danger underline underline-offset-4'
 
 // One option in a row of toggles. Selected is filled, unselected is outlined,
 // so the state shows without relying on colour.
