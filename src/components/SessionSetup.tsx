@@ -1,7 +1,8 @@
-import { useState, type FormEvent } from 'react'
+import { useMemo, useState, type FormEvent } from 'react'
 import { useGameStore } from '../store/gameStore'
 import type { SessionType } from '../types'
 import { validateSessionDraft, type SessionDraft, type SessionErrors } from '../sessions/validateSession'
+import { savedLeagueNames } from '../sessions/savedLeagues'
 import { inputClass, inputErrorClass, primaryButton, toggleClass } from './styles'
 
 // The name field is labelled after the tab that is selected.
@@ -11,16 +12,26 @@ const TYPES: { value: SessionType; label: string; nameLabel: string; placeholder
   { value: 'practice', label: 'Practice', nameLabel: 'Practice name (optional)', placeholder: 'Spare drills' },
 ]
 
-const EMPTY: SessionDraft = { type: 'league', eventName: '', patternId: '' }
+const NEW_LEAGUE = '__new__' // dropdown value that swaps in the text box
 
 // Shown on the Score tab when no session is active.
 export function SessionSetup() {
   const patterns = useGameStore((s) => s.patterns)
   const startSession = useGameStore((s) => s.startSession)
   const startGame = useGameStore((s) => s.startGame)
+  const sessions = useGameStore((s) => s.sessions)
+  const leagues = useMemo(() => savedLeagueNames(sessions), [sessions])
 
-  const [draft, setDraft] = useState<SessionDraft>(EMPTY)
+  // League tab starts on the league bowled most recently, so league night is one tap.
+  const [draft, setDraft] = useState<SessionDraft>(() => ({ type: 'league', eventName: leagues[0] ?? '', patternId: '' }))
   const [errors, setErrors] = useState<SessionErrors>({})
+  // Typing a league not in the dropdown (or there are no saved leagues yet)
+  const [typingLeague, setTypingLeague] = useState(false)
+  const showLeaguePicker = draft.type === 'league' && leagues.length > 0
+  // What the dropdown shows. Nights can arrive after this form opened (sync after sign-in),
+  // so fall back to the newest league rather than an empty name the select can't display.
+  const pickedLeague = leagues.includes(draft.eventName) ? draft.eventName : leagues[0]
+  const draftToStart = showLeaguePicker && !typingLeague ? { ...draft, eventName: pickedLeague } : draft
 
   function setField(key: 'eventName' | 'patternId', value: string) {
     setDraft((d) => ({ ...d, [key]: value }))
@@ -29,7 +40,7 @@ export function SessionSetup() {
 
   function handleSubmit(e: FormEvent) {
     e.preventDefault()
-    const result = validateSessionDraft(draft, patterns.map((p) => p.id))
+    const result = validateSessionDraft(draftToStart, patterns.map((p) => p.id))
     if (!result.ok) {
       setErrors(result.errors)
       return
@@ -57,7 +68,11 @@ export function SessionSetup() {
             type="button"
             aria-pressed={draft.type === t.value}
             onClick={() => {
-              setDraft((d) => ({ ...d, type: t.value }))
+              // A league name doesn't carry over to a tournament or practice, and back on
+              // League the most recent league is picked again.
+              const eventName = t.value === 'league' ? (leagues[0] ?? '') : ''
+              setDraft((d) => ({ ...d, type: t.value, eventName }))
+              setTypingLeague(false)
               setErrors((e) => ({ ...e, eventName: undefined }))
             }}
             className={toggleClass(draft.type === t.value)}
@@ -67,18 +82,41 @@ export function SessionSetup() {
         ))}
       </div>
 
-      <label className="block">
-        <span className="text-sm text-muted">
-          {selected.nameLabel}
-        </span>
-        <input
-          value={draft.eventName}
-          onChange={(e) => setField('eventName', e.target.value)}
-          placeholder={selected.placeholder}
-          className={`${inputClass} ${errors.eventName ? inputErrorClass : ''}`}
-        />
-        {errors.eventName && <span className="text-xs text-danger">{errors.eventName}</span>}
-      </label>
+      {showLeaguePicker && (
+        <label className="block">
+          <span className="text-sm text-muted">{selected.nameLabel}</span>
+          <select
+            value={typingLeague ? NEW_LEAGUE : pickedLeague}
+            onChange={(e) => {
+              const picked = e.target.value
+              setTypingLeague(picked === NEW_LEAGUE)
+              setField('eventName', picked === NEW_LEAGUE ? '' : picked)
+            }}
+            className={inputClass}
+          >
+            {leagues.map((name) => (
+              <option key={name} value={name}>{name}</option>
+            ))}
+            <option value={NEW_LEAGUE}>New league…</option>
+          </select>
+        </label>
+      )}
+
+      {(!showLeaguePicker || typingLeague) && (
+        <label className="block">
+          <span className="text-sm text-muted">
+            {showLeaguePicker ? 'New league name' : selected.nameLabel}
+          </span>
+          <input
+            autoFocus={typingLeague}
+            value={draft.eventName}
+            onChange={(e) => setField('eventName', e.target.value)}
+            placeholder={selected.placeholder}
+            className={`${inputClass} ${errors.eventName ? inputErrorClass : ''}`}
+          />
+          {errors.eventName && <span className="text-xs text-danger">{errors.eventName}</span>}
+        </label>
+      )}
 
       <label className="block">
         <span className="text-sm text-muted">Pattern</span>
