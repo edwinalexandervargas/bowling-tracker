@@ -4,9 +4,7 @@ import { gameToRolls } from '../game/gameToRolls'
 import { frameScores } from '../scoring/scorer'
 import { isSplit } from '../pins/leaves'
 import { MiniDeck } from './MiniDeck'
-import { frameFirstBalls } from '../stats/firstBalls'
-
-const FULL_RACK = 1023
+import { frameFirstBalls, isFreshRackShot } from '../stats/firstBalls'
 
 type ScoresheetProps = {
   game: Game
@@ -16,16 +14,17 @@ type ScoresheetProps = {
 
 // Display mark for one shot, like an alley scoresheet:
 // X = strike, / = spare, - = gutter/miss, otherwise the count
-function shotMark(shot: Shot): string {
-  const freshRack = shot.pinsBefore === FULL_RACK
+function shotMark(shots: Shot[], i: number): string {
+  const shot = shots[i]
+  const freshRack = isFreshRackShot(shots, i)
   if (shot.pinsAfter === 0) return freshRack ? 'X' : '/'
   const count = pinsKnockedDown(shot.pinsBefore, shot.pinsAfter)
   return count === 0 ? '-' : String(count)
 }
 
 // First ball at a full rack that left a split
-function isSplitShot(shot: Shot): boolean {
-  return shot.pinsBefore === FULL_RACK && isSplit(shot.pinsAfter)
+function isSplitShot(shots: Shot[], i: number): boolean {
+  return isFreshRackShot(shots, i) && isSplit(shots[i].pinsAfter)
 }
 
 export function Scoresheet({ game, currentFrame, showLeaves = false }: ScoresheetProps) {
@@ -56,13 +55,13 @@ export function Scoresheet({ game, currentFrame, showLeaves = false }: Scoreshee
               {Array.from({ length: slots }, (_, s) => (
                 <span key={s} className="flex h-full flex-1 items-center justify-center border-l border-line first:border-l-0">
                   {shots[s] &&
-                    (isSplitShot(shots[s]) ? (
+                    (isSplitShot(shots, s) ? (
                       // Splits are circled, like on a paper sheet
                       <span className="inline-block h-5 w-5 rounded-full leading-5 ring-1 ring-danger">
-                        {shotMark(shots[s])}
+                        {shotMark(shots, s)}
                       </span>
                     ) : (
-                      shotMark(shots[s])
+                      shotMark(shots, s)
                     ))}
                 </span>
               ))}

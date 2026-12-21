@@ -4,7 +4,11 @@ import { dangerButton, secondaryButton } from './styles'
 
 // Second tap of "Delete night": the night and every game in it go for good.
 // Same look as "Reset nights and scores" on Profile. No browser dialog.
-export function DeleteNightConfirm({ sessionId, onDone }: { sessionId: string; onDone: () => void }) {
+export function DeleteNightConfirm({ sessionId, onDone, onDeleted }: {
+  sessionId: string
+  onDone: () => void      // either button: close the confirm step
+  onDeleted?: () => void  // after deleting, e.g. leave a screen for a night that no longer exists
+}) {
   const games = useGameStore((s) => s.sessions.find((x) => x.id === sessionId)?.games.length ?? 0)
   const deleteSession = useGameStore((s) => s.deleteSession)
 
@@ -19,6 +23,7 @@ export function DeleteNightConfirm({ sessionId, onDone }: { sessionId: string; o
           onClick={() => {
             deleteSession(sessionId)
             onDone()
+            onDeleted?.()
           }}
           className={`${dangerButton} flex-1`}
         >

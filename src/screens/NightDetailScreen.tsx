@@ -1,11 +1,14 @@
-import { useMemo } from 'react'
-import { useParams } from 'react-router'
+import { useMemo, useState } from 'react'
+import { useNavigate, useParams } from 'react-router'
 import { useGameStore } from '../store/gameStore'
 import { Scoresheet } from '../components/Scoresheet'
 import { StatTile } from '../components/StatTile'
 import { Page, Card } from '../components/ui'
 import { gameScore, pct, fmtPct, shotStats } from '../stats/stats'
 import { count } from '../format'
+import { isUnfinishedNight } from '../sessions/unfinished'
+import { DeleteNightConfirm } from '../components/DeleteNightConfirm'
+import { quietDangerButton } from '../components/styles'
 
 const TYPE_LABEL = { league: 'League', tournament: 'Tournament', practice: 'Practice' } as const
 const BACK = { to: '/nights', label: 'Nights' }
@@ -15,6 +18,9 @@ export function NightDetailScreen() {
   const { sessionId } = useParams()
   const session = useGameStore((s) => s.sessions.find((x) => x.id === sessionId))
   const patterns = useGameStore((s) => s.patterns)
+  const liveSessionId = useGameStore((s) => s.activeEntry?.sessionId)
+  const navigate = useNavigate()
+  const [confirmingDelete, setConfirmingDelete] = useState(false)
 
   const frames = useMemo(() => session?.games.flatMap((g) => g.frames) ?? [], [session])
   const shots = useMemo(() => shotStats(frames), [frames])
@@ -40,6 +46,32 @@ export function NightDetailScreen() {
       </p>
 
       {session.games.length === 0 && <Card className="p-6 text-muted">No games bowled.</Card>}
+
+      {/* A night left partway can't be picked up again (it isn't the live one), so offer to delete it.
+          The live night has its own Delete night on the Score tab. */}
+      {session.id !== liveSessionId && isUnfinishedNight(session) && (
+        <Card className="flex flex-col gap-3 p-4">
+          <div>
+            <p className="font-medium">Unfinished night</p>
+            <p className="text-sm text-muted">
+              {session.games.length === 0
+                ? 'No games were bowled on this night.'
+                : "A game on this night was never finished, and it can't be continued."}
+            </p>
+          </div>
+          {confirmingDelete ? (
+            <DeleteNightConfirm
+              sessionId={session.id}
+              onDone={() => setConfirmingDelete(false)}
+              onDeleted={() => navigate('/nights', { replace: true })}
+            />
+          ) : (
+            <button type="button" onClick={() => setConfirmingDelete(true)} className={`${quietDangerButton} self-start`}>
+              Delete night
+            </button>
+          )}
+        </Card>
+      )}
 
       {session.games.map((game, i) => (
         <section key={game.id} className="space-y-1.5">

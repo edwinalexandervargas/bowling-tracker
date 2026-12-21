@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import type { Frame, Game } from '../types'
-import { firstBalls } from './firstBalls'
+import { firstBalls, isFreshRackShot } from './firstBalls'
 
 const FULL = 1023
 const TEN_PIN = 1 << 9
@@ -56,5 +56,47 @@ describe('firstBalls', () => {
 
   it('10th: open frame has one first ball and no fill', () => {
     expect(firstBalls(game([open10]))).toHaveLength(1)
+  })
+
+  // Bug found 2026-11-16: a gutter ball leaves all ten standing, so the
+  // second shot also starts at 1023 and was counted as a fresh rack (a strike).
+  it('gutter then all ten is a spare, not a strike', () => {
+    const gutterSpare: Frame = { shots: [s(FULL, FULL), s(FULL, 0)] }
+    expect(firstBalls(game([gutterSpare]))).toEqual([{ frameIndex: 0, leave: FULL, converted: true }])
+  })
+
+  it('two gutter balls are one first ball, not converted', () => {
+    const gutterOpen: Frame = { shots: [s(FULL, FULL), s(FULL, FULL)] }
+    expect(firstBalls(game([gutterOpen]))).toEqual([{ frameIndex: 0, leave: FULL, converted: false }])
+  })
+
+  it('10th: strike, gutter, then all ten is a strike and a converted leave', () => {
+    const tenth: Frame = { shots: [s(FULL, 0), s(FULL, FULL), s(FULL, 0)] }
+    expect(firstBalls(game([tenth]))).toEqual([
+      { frameIndex: 0, leave: 0 },
+      { frameIndex: 0, leave: FULL, converted: true },
+    ])
+  })
+
+  it('10th: gutter, all ten, then a strike on the fill ball', () => {
+    const tenth: Frame = { shots: [s(FULL, FULL), s(FULL, 0), s(FULL, 0)] }
+    expect(firstBalls(game([tenth]))).toEqual([
+      { frameIndex: 0, leave: FULL, converted: true },
+      { frameIndex: 0, leave: 0 },
+    ])
+  })
+})
+
+describe('isFreshRackShot', () => {
+  it('first shot of a frame is a fresh rack', () => {
+    expect(isFreshRackShot([s(FULL, TEN_PIN)], 0)).toBe(true)
+  })
+
+  it('shot after a gutter ball is a spare attempt even though all ten stand', () => {
+    expect(isFreshRackShot([s(FULL, FULL), s(FULL, 0)], 1)).toBe(false)
+  })
+
+  it('shot after a cleared deck (10th) is a fresh rack', () => {
+    expect(isFreshRackShot([s(FULL, 0), s(FULL, TEN_PIN)], 1)).toBe(true)
   })
 })
