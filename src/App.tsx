@@ -9,6 +9,7 @@ import { GuestBanner } from './components/GuestBanner'
 import { GuestPrompt } from './components/GuestPrompt'
 import { LoginScreen } from './screens/LoginScreen'
 import { AppError } from './components/AppError'
+import { RouteError } from './components/RouteError'
 import { CheckingSignIn } from './components/CheckingSignIn'
 import { BottomNav } from './components/BottomNav'
 import { Sidebar } from './components/Sidebar'
@@ -76,6 +77,7 @@ function Layout() {
 const router = createBrowserRouter([
   {
     element: <AppShell />,
+    errorElement: <RouteError />,
     children: [
       {
         element: <RequireAuth />,
