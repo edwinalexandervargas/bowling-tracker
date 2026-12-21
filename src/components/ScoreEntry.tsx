@@ -5,6 +5,7 @@ import { pinsStanding } from '../pins/pins'
 import { isFrameComplete } from '../scoring/frame'
 import { gameToRolls } from '../game/gameToRolls'
 import { score } from '../scoring/scorer'
+import { maxPossibleScore } from '../scoring/maxPossible'
 import { PinDeck } from './PinDeck'
 import { Scoresheet } from './Scoresheet'
 import { SessionSetup } from './SessionSetup'
@@ -111,6 +112,9 @@ export function ScoreEntry() {
           </p>
           <p className="text-sm text-muted">
             {isFreshRack ? 'Fresh rack' : `Pins up: ${pinsStanding(pinsBefore).join(', ')}`}
+            {' · '}
+            {/* Best finish from here: strikes (or the spare) on every ball left */}
+            Max <span className="num font-semibold text-ink">{maxPossibleScore(game)}</span>
           </p>
         </div>
 
