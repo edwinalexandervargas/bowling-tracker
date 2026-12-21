@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import { persist, createJSONStorage, type StateStorage } from 'zustand/middleware'
 import { isFrameComplete } from '../scoring/frame'
-import { addShot } from '../game/game'
+import { addFoul, addShot } from '../game/game'
 import { removeLastShot } from '../game/removeLastShot'
 import type { Ball, BallSpec, Session, Pattern, BowlerProfile, Game, SeasonClose } from '../types'
 import type { Collections } from '../sync/tables'
@@ -69,6 +69,7 @@ type AppState = {
 
   // Entry flow
   recordShot: (pinsAfter: number) => void
+  recordFoul: () => void
   undoShot: () => void
   goToFrame: (frameIndex: number) => void
   nextGame: () => void
@@ -83,6 +84,34 @@ function getActiveGame(state: AppState) {
   if (!session) return null
 
   return session.games[entry.gameIndex] ?? null
+}
+
+// Shared by recordShot and recordFoul: apply one ball to the active game, then
+// auto-advance when the frame is done (frames 1-9 only).
+function applyShot(
+  get: () => AppState,
+  set: (partial: Partial<AppState>) => void,
+  throwBall: (game: Game, frameIndex: number) => Game,
+) {
+  const state = get()
+  const entry = state.activeEntry
+  if (!entry) return
+
+  const game = getActiveGame(state)
+  if (!game) return
+
+  // All shot rules live in the tested pure functions
+  const newGame = throwBall(game, entry.frameIndex)
+
+  const frame = newGame.frames[entry.frameIndex]
+  const complete = isFrameComplete(frame.shots, entry.frameIndex)
+  const nextFrameIndex =
+    complete && entry.frameIndex < 9 ? entry.frameIndex + 1 : entry.frameIndex
+
+  set({
+    sessions: replaceGame(state.sessions, entry.sessionId, entry.gameIndex, newGame),
+    activeEntry: { ...entry, frameIndex: nextFrameIndex },
+  })
 }
 
 // The store with no data in it: what a guest's demo is swapped out for.
@@ -256,28 +285,10 @@ export const useGameStore = create<AppState>()(
 
       applyRemote: (patch) => set(patch),
 
-      recordShot: (pinsAfter) => {
-        const state = get()
-        const entry = state.activeEntry
-        if (!entry) return
+      recordShot: (pinsAfter) => applyShot(get, set, (game, f) => addShot(game, f, pinsAfter)),
 
-        const game = getActiveGame(state)
-        if (!game) return
-
-        // All shot rules live in the tested pure function
-        const newGame = addShot(game, entry.frameIndex, pinsAfter)
-
-        // Auto-advance when the frame is done (frames 1-9 only)
-        const frame = newGame.frames[entry.frameIndex]
-        const complete = isFrameComplete(frame.shots, entry.frameIndex)
-        const nextFrameIndex =
-          complete && entry.frameIndex < 9 ? entry.frameIndex + 1 : entry.frameIndex
-
-        set({
-          sessions: replaceGame(state.sessions, entry.sessionId, entry.gameIndex, newGame),
-          activeEntry: { ...entry, frameIndex: nextFrameIndex },
-        })
-      },
+      // Counts zero; see addFoul. Auto-advance works the same as any other ball.
+      recordFoul: () => applyShot(get, set, addFoul),
 
       undoShot: () => {
         const state = get()

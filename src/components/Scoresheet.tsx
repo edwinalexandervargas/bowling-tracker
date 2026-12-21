@@ -13,9 +13,10 @@ type ScoresheetProps = {
 }
 
 // Display mark for one shot, like an alley scoresheet:
-// X = strike, / = spare, - = gutter/miss, otherwise the count
+// X = strike, / = spare, F = foul, - = gutter/miss, otherwise the count
 function shotMark(shots: Shot[], i: number): string {
   const shot = shots[i]
+  if (shot.foul) return 'F'
   const freshRack = isFreshRackShot(shots, i)
   if (shot.pinsAfter === 0) return freshRack ? 'X' : '/'
   const count = pinsKnockedDown(shot.pinsBefore, shot.pinsAfter)

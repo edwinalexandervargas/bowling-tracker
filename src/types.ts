@@ -39,6 +39,7 @@ export type Ball = {
 export type Shot = {
   pinsBefore: number     // bitmask of pins standing before the roll
   pinsAfter: number      // bitmask of pins standing after the roll
+  foul?: true            // foul line crossed: counts zero, so pinsAfter === pinsBefore
 }
 
 export type Frame = {

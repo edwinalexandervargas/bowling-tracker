@@ -1,6 +1,9 @@
 import { describe, it, expect } from 'vitest'
 import type { Game } from '../types'
-import { addShot, nextShotContext } from './game'
+import { addFoul, addShot, nextShotContext } from './game'
+import { isFrameComplete } from '../scoring/frame'
+import { gameToRolls } from './gameToRolls'
+import { score } from '../scoring/scorer'
 
 const emptyGame = (): Game => ({ id: 'g1', frames: [] })
 
@@ -76,5 +79,45 @@ describe('nextShotContext', () => {
     let game = addShot(emptyGame(), 9, 0)
     game = addShot(game, 9, 512)
     expect(nextShotContext(game, 9)).toEqual({ pinsBefore: 512, isFreshRack: false })
+  })
+})
+
+// A foul counts zero: nothing knocked down is scored. On a first ball the pins
+// are reset, so the next ball faces a full rack.
+describe('addFoul', () => {
+  it('first-ball foul scores zero and leaves all ten for the second ball', () => {
+    const next = addFoul(emptyGame(), 0)
+    expect(next.frames[0].shots).toEqual([{ pinsBefore: 1023, pinsAfter: 1023, foul: true }])
+    expect(nextShotContext(next, 0)).toEqual({ pinsBefore: 1023, isFreshRack: false })
+  })
+
+  it('foul then all ten is a spare (counts as 0 + 10)', () => {
+    const next = addShot(addFoul(emptyGame(), 0), 0, 0)
+    expect(next.frames[0].shots[1]).toEqual({ pinsBefore: 1023, pinsAfter: 0 })
+    expect(isFrameComplete(next.frames[0].shots, 0)).toBe(true)
+  })
+
+  it('second-ball foul counts nothing: the leave stays standing', () => {
+    const next = addFoul(addShot(emptyGame(), 0, 512), 0) // 9 then foul
+    expect(next.frames[0].shots[1]).toEqual({ pinsBefore: 512, pinsAfter: 512, foul: true })
+    expect(isFrameComplete(next.frames[0].shots, 0)).toBe(true)
+  })
+
+  it('a game of all fouls scores zero', () => {
+    let game = emptyGame()
+    for (let f = 0; f < 10; f++) game = addFoul(addFoul(game, f), f)
+    expect(isFrameComplete(game.frames[9].shots, 9)).toBe(true)
+    expect(score(gameToRolls(game))).toBe(0)
+  })
+
+  it('cannot foul on a frame that is already complete', () => {
+    const strike = addShot(emptyGame(), 0, 0)
+    expect(() => addFoul(strike, 0)).toThrow()
+  })
+
+  it('does not mutate the original game', () => {
+    const game = emptyGame()
+    addFoul(game, 0)
+    expect(game.frames).toEqual([])
   })
 })

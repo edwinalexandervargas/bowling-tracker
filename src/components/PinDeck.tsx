@@ -1,12 +1,13 @@
 import { useState, useCallback } from 'react'
 import { isPinStanding } from '../pins/pins'
-import { primaryButton, secondaryButton, dangerButton, quietTextButton } from './styles'
+import { primaryButton, secondaryButton, dangerButton, quietTextButton, quietDangerButton } from './styles'
 
 type PinDeckProps = {
   onConfirm: (pinsStanding: number) => void
   disabled?: boolean
   pinsBefore?: number   // mask of pins in play; pins not in it can't be tapped
   isFreshRack?: boolean // true → Strike button; false → Spare / Missed buttons
+  onFoul?: () => void   // no Foul button without it
 }
 
 // Pin layout from bowler's perspective, drawn top to bottom on screen
@@ -21,6 +22,7 @@ export function PinDeck({
   disabled = false,
   pinsBefore = 1023,
   isFreshRack = true,
+  onFoul,
 }: PinDeckProps) {
   // Bitmask of pins the bowler has tapped as "still standing"
   const [standing, setStanding] = useState(0)
@@ -108,12 +110,19 @@ export function PinDeck({
         </button>
       </div>
 
-      {/* Clear selection. Upright, the row keeps its height so nothing below it jumps. */}
+      {/* Clear selection while pins are tapped, otherwise Foul (rare, so kept quiet and away
+          from Strike). Upright, the row keeps its height so nothing below it jumps. */}
       <div className="flex min-h-tap items-center short:min-h-0">
-        {hasTaps && (
+        {hasTaps ? (
           <button onClick={() => setStanding(0)} disabled={disabled} className={quietTextButton}>
             Clear selection
           </button>
+        ) : (
+          onFoul && (
+            <button onClick={onFoul} disabled={disabled} className={quietDangerButton}>
+              Foul
+            </button>
+          )
         )}
       </div>
     </div>

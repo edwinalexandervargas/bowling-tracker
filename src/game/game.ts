@@ -56,3 +56,17 @@ export function addShot(
 
   return { ...game, frames: newFrames }
 }
+
+// A foul counts zero, whatever the ball knocked down: it's stored as a shot that
+// left every pin in play standing, flagged so the scoresheet can show F. Scoring,
+// the next ball's rack and frame completion then need no special case.
+export function addFoul(game: Game, frameIndex: number): Game {
+  const { pinsBefore } = nextShotContext(game, frameIndex)
+  const next = addShot(game, frameIndex, pinsBefore) // validates the frame
+  const frame = next.frames[frameIndex]
+  const shots = [...frame.shots]
+  shots[shots.length - 1] = { ...shots[shots.length - 1], foul: true }
+  const frames = [...next.frames]
+  frames[frameIndex] = { ...frame, shots }
+  return { ...next, frames }
+}

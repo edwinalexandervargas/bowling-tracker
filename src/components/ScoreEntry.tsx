@@ -22,6 +22,7 @@ export function ScoreEntry() {
     return s.sessions.find((x) => x.id === e.sessionId)?.games[e.gameIndex] ?? null
   })
   const recordShot = useGameStore((s) => s.recordShot)
+  const recordFoul = useGameStore((s) => s.recordFoul)
   const nextGame = useGameStore((s) => s.nextGame)
   const endSession = useGameStore((s) => s.endSession)
   const undoShot = useGameStore((s) => s.undoShot)
@@ -85,14 +86,16 @@ export function ScoreEntry() {
   const shotNumber = (game.frames[frameIndex]?.shots.length ?? 0) + 1
 
   // addShot throws on impossible shots / complete frames; surface it instead of crashing
-  const handleConfirm = (pinsAfter: number) => {
+  const tryBall = (throwBall: () => void) => {
     try {
-      recordShot(pinsAfter)
+      throwBall()
       setError(null)
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
     }
   }
+  const handleConfirm = (pinsAfter: number) => tryBall(() => recordShot(pinsAfter))
+  const handleFoul = () => tryBall(recordFoul)
 
   return (
     // Phone held upright: the column fills the screen and the pins sit at the bottom,
@@ -119,6 +122,7 @@ export function ScoreEntry() {
         <PinDeck
           key={`${game.id}-${frameIndex}-${shotNumber}`}
           onConfirm={handleConfirm}
+          onFoul={handleFoul}
           pinsBefore={pinsBefore}
           isFreshRack={isFreshRack}
         />
