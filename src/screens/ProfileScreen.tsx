@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useGameStore } from '../store/gameStore'
 import { blockedForGuest } from '../guest/guestStore'
 import { parseInches, formatInches } from '../measure/inches'
-import { parseBallWeight, parseUsbcNumber } from '../profile/profileFields'
+import { parseBallWeight, parseUsbcNumber, SPEED_LABELS } from '../profile/profileFields'
 import type { BowlingStyle, Hand, Level } from '../types'
 import { Page } from '../components/ui'
 import { dangerButton, inputClass, primaryButton, secondaryButton, textButton, toggleClass } from '../components/styles'
@@ -15,7 +15,6 @@ const styleLabels: Record<BowlingStyle, string> = {
   thumbless: 'Thumbless',
 }
 const revLabels: Record<Level, string> = { low: 'Low', medium: 'Medium', high: 'High' }
-const speedLabels: Record<Level, string> = { low: 'Slow', medium: 'Medium', high: 'Fast' }
 
 // Row of toggle buttons. Tapping the selected option again clears it (fields are optional).
 function Segmented<T extends string>({ label, labels, value, onChange }: {
@@ -243,7 +242,7 @@ function BowlerInfoSection() {
             </div>
             <div className="flex gap-2">
               <dt className="text-muted">Ball speed</dt>
-              <dd>{profile?.ballSpeed ? speedLabels[profile.ballSpeed] : '—'}</dd>
+              <dd>{profile?.ballSpeed ? SPEED_LABELS[profile.ballSpeed] : '—'}</dd>
             </div>
             <div className="flex gap-2">
               <dt className="text-muted">USBC #</dt>
@@ -302,7 +301,7 @@ function BowlerInfoForm({ onDone, canCancel }: { onDone: () => void; canCancel: 
       <Segmented label="Style" labels={styleLabels} value={style} onChange={setStyle} />
       <Segmented label="Rev rate" labels={revLabels} value={revRate} onChange={setRevRate} />
       <div>
-        <Segmented label="Ball speed" labels={speedLabels} value={ballSpeed} onChange={setBallSpeed} />
+        <Segmented label="Ball speed" labels={SPEED_LABELS} value={ballSpeed} onChange={setBallSpeed} />
         <p className="mt-1 text-xs text-muted">On the monitor: slow is under 15 mph, fast is over 17. Both are used to suggest a line on a pattern.</p>
       </div>
 

@@ -1,3 +1,8 @@
+import type { Level } from '../types'
+
+// Ball speed on the monitor: slow is under 15 mph, fast is over 17
+export const SPEED_LABELS: Record<Level, string> = { low: 'Slow', medium: 'Medium', high: 'Fast' }
+
 // Whole pounds, 6-16 (the range USBC balls come in). null = invalid.
 export function parseBallWeight(text: string): number | null {
   const trimmed = text.trim()

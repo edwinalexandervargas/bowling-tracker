@@ -5,7 +5,7 @@ import { ballName } from '../arsenal/ballLabel'
 import { formatLayout } from '../arsenal/formatLayout'
 import { coverOf, patternPlay, type PatternPlay, type Pick, type Picks } from '../oil/ballPicks'
 import { lineZones, oilEdge, shapeName, type Line, type Zone } from '../oil/lines'
-import type { OilSheet } from '../types'
+import type { Level, OilSheet } from '../types'
 import { Card, SectionTitle } from './ui'
 import { StatTile } from './StatTile'
 
@@ -30,11 +30,12 @@ const LAYOUT = { mild: 'mild layout', benchmark: 'benchmark layout', strong: 'st
 const range = (z: Zone) => `${z.from}-${z.to}`
 
 // How a pattern generally plays, which balls suit it, and where to throw the one picked.
-export function HowToPlay({ sheet, picks, picked, line, onPick, slots, onSlots }: {
+export function HowToPlay({ sheet, picks, picked, line, ballSpeed, onPick, slots, onSlots }: {
   sheet: OilSheet
   picks: Picks
   picked: Pick | null
   line: Line
+  ballSpeed?: Level                // the one picked on the lane screen, else the profile's
   onPick: (ballId: string) => void
   slots: number                    // how many balls are coming along
   onSlots: (slots: number) => void
@@ -45,7 +46,7 @@ export function HowToPlay({ sheet, picks, picked, line, onPick, slots, onSlots }
   const play = patternPlay(sheet, hand)
   const edge = oilEdge(sheet, hand)
   const zones = lineZones(line)
-  const missing = [!profile?.hand && 'hand', !profile?.revRate && 'rev rate', !profile?.ballSpeed && 'ball speed'].filter(Boolean)
+  const missing = [!profile?.hand && 'hand', !profile?.revRate && 'rev rate', !ballSpeed && 'ball speed'].filter(Boolean)
   const sorted = [picks.start, ...picks.weaker, ...picks.stronger, ...picks.extra, ...picks.rest].filter(Boolean).length
   const list = (balls: Pick[]) => <BallList balls={balls} picked={picked} onPick={onPick} />
 

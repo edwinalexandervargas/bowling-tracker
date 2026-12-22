@@ -6,15 +6,17 @@ import { LaneMap } from '../components/LaneMap'
 import { HowToPlay } from '../components/HowToPlay'
 import { OilForm } from '../components/OilForm'
 import { StatTile } from '../components/StatTile'
-import { Card, Page } from '../components/ui'
+import { Card, Page, Segmented } from '../components/ui'
 import { primaryButton, secondaryButton, textButton } from '../components/styles'
 import { suggestLine } from '../oil/lines'
 import { pickBalls } from '../oil/ballPicks'
 import { loadBallsTaken, saveBallsTaken } from '../oil/ballsTaken'
 import { oilLength, oilTotals, outsideRatio, sheetWarnings } from '../oil/oil'
 import { emptyDraft, oilToDraft, validateOilDraft, type OilDraft, type OilErrors } from '../oil/oilDraft'
-import type { OilSheet, Pattern } from '../types'
+import { SPEED_LABELS } from '../profile/profileFields'
+import type { Level, OilSheet, Pattern } from '../types'
 
+const SPEEDS = (['low', 'medium', 'high'] as const).map((key) => ({ key, label: SPEED_LABELS[key] }))
 const BACK = { to: '/patterns', label: 'Patterns' }
 
 export function PatternLaneScreen() {
@@ -39,6 +41,9 @@ function PatternLane({ pattern }: { pattern: Pattern }) {
   const balls = useGameStore((s) => s.balls)
   const specs = useGameStore((s) => s.ballSpecs)
   const [slots, setSlots] = useState(loadBallsTaken)
+  // Trying out a speed only changes this screen; the profile keeps the usual one
+  const [triedSpeed, setTriedSpeed] = useState<Level | null>(null)
+  const ballSpeed = triedSpeed ?? profile?.ballSpeed
   const [pickedId, setPickedId] = useState<string | null>(null)
   const [draft, setDraft] = useState<OilDraft | null>(() => (pattern.oil ? null : emptyDraft()))
   const [errors, setErrors] = useState<OilErrors | null>(null)
@@ -50,10 +55,10 @@ function PatternLane({ pattern }: { pattern: Pattern }) {
   const picks = useMemo(() => {
     if (draft || !sheet) return null
     const bag = balls.map((ball) => ({ ball, spec: specs.find((s) => s.id === ball.specId) }))
-    return pickBalls(sheet, hand ?? 'right', profile ?? {}, bag, slots)
-  }, [draft, sheet, hand, profile, balls, specs, slots])
+    return pickBalls(sheet, hand ?? 'right', { revRate: profile?.revRate, ballSpeed }, bag, slots)
+  }, [draft, sheet, hand, profile?.revRate, ballSpeed, balls, specs, slots])
   const picked = picks && ([picks.start, ...picks.weaker, ...picks.stronger, ...picks.extra, ...picks.rest].find((p) => p?.bag.ball.id === pickedId) ?? picks.start)
-  const line = picks && sheet ? suggestLine(oilLength(sheet), profile ?? {}, picked?.hook) : null
+  const line = picks && sheet ? suggestLine(oilLength(sheet), { revRate: profile?.revRate, ballSpeed }, picked?.hook) : null
   const warnings = sheet ? sheetWarnings(sheet, pattern) : []
 
   function handleSubmit(e: FormEvent) {
@@ -105,6 +110,15 @@ function PatternLane({ pattern }: { pattern: Pattern }) {
             {warnings.map((w) => (
               <Card key={w} className="p-4 text-sm text-accent"><p role="status">{w}</p></Card>
             ))}
+            {picks && (
+              <div>
+                <p className="mb-1 text-sm text-muted">Ball speed</p>
+                <Segmented label="Ball speed" options={SPEEDS} value={ballSpeed ?? 'medium'} onChange={setTriedSpeed} />
+                {profile?.ballSpeed && ballSpeed !== profile.ballSpeed && (
+                  <p role="status" className="mt-1 text-xs text-muted">Just trying it out. Your profile stays on {SPEED_LABELS[profile.ballSpeed]}.</p>
+                )}
+              </div>
+            )}
             <Card className="p-3">
               <LaneMap sheet={sheet} line={line ?? undefined} hand={hand} className="mx-auto block max-h-[80dvh] w-full max-w-sm" />
               <p className="mt-2 text-center text-xs text-muted">
@@ -113,7 +127,7 @@ function PatternLane({ pattern }: { pattern: Pattern }) {
             </Card>
             </div>
             <div className={`space-y-6 ${draft ? 'lg:col-start-2' : ''}`}>
-              {picks && line && <HowToPlay sheet={sheet} picks={picks} picked={picked} line={line} onPick={setPickedId}
+              {picks && line && <HowToPlay sheet={sheet} picks={picks} picked={picked} line={line} ballSpeed={ballSpeed} onPick={setPickedId}
                 slots={slots} onSlots={(n) => { setSlots(n); saveBallsTaken(n) }} />}
               <Totals sheet={sheet} />
             </div>
