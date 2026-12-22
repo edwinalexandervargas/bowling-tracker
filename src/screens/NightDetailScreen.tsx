@@ -41,19 +41,39 @@ export function NightDetailScreen() {
   const done = scores.filter((x): x is number => x !== null)
   const series = done.length ? done.reduce((a, b) => a + b, 0) : null
   const pattern = patterns.find((p) => p.id === session.patternId)
+  // An unfinished night offers Delete night in its own card, next to Continue.
+  const finished = !isUnfinishedNight(session)
+  const deleteConfirm = (
+    <DeleteNightConfirm
+      sessionId={session.id}
+      onDone={() => setConfirmingDelete(false)}
+      onDeleted={() => navigate('/nights', { replace: true })}
+    />
+  )
 
   return (
-    <Page title={session.eventName ?? TYPE_LABEL[session.type]} back={BACK} wide>
+    <Page
+      title={session.eventName ?? TYPE_LABEL[session.type]}
+      back={BACK}
+      wide
+      action={finished && !confirmingDelete && (
+        <button type="button" onClick={() => setConfirmingDelete(true)} className={`${quietDangerButton} -mr-2 shrink-0`}>
+          Delete night
+        </button>
+      )}
+    >
       <p className="-mt-3 text-sm text-muted">
         {new Date(session.date).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })}
         {' · '}{TYPE_LABEL[session.type]} · {pattern?.name ?? 'House shot'}
       </p>
 
+      {finished && confirmingDelete && deleteConfirm}
+
       {session.games.length === 0 && <Card className="p-6 text-muted">No games bowled.</Card>}
 
       {/* A night left partway (not the live one): continue it or delete it.
           The live night has its own Delete night on the Score tab. */}
-      {session.id !== liveSessionId && isUnfinishedNight(session) && (
+      {session.id !== liveSessionId && !finished && (
         <Card className="flex flex-col gap-3 p-4">
           <div>
             <p className="font-medium">Unfinished night</p>
@@ -63,13 +83,7 @@ export function NightDetailScreen() {
                 : 'A game on this night was never finished. Pick it up where you left off, or delete the night.'}
             </p>
           </div>
-          {confirmingDelete ? (
-            <DeleteNightConfirm
-              sessionId={session.id}
-              onDone={() => setConfirmingDelete(false)}
-              onDeleted={() => navigate('/nights', { replace: true })}
-            />
-          ) : (
+          {confirmingDelete ? deleteConfirm : (
             <div className="flex items-center justify-between gap-2">
               <button
                 type="button"
