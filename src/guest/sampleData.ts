@@ -34,11 +34,13 @@ const sampleGame = (id: string, frames: string): Game => ({
 
 const daysAgo = (now: Date, days: number) => new Date(now.getTime() - days * 86_400_000).toISOString()
 
+// Weekly nights at 6 and 13 days ago, not 7 and 14: a night exactly 7 days old would
+// drop out of the Overview's week view moments after the guest arrives.
 function sampleNights(now: Date): Session[] {
   return [
     {
       id: `${SAMPLE_PREFIX}night-1`,
-      date: daysAgo(now, 14),
+      date: daysAgo(now, 13),
       type: 'league',
       eventName: 'Thursday Night Mixed',
       games: [
@@ -49,7 +51,7 @@ function sampleNights(now: Date): Session[] {
     },
     {
       id: `${SAMPLE_PREFIX}night-2`,
-      date: daysAgo(now, 7),
+      date: daysAgo(now, 6),
       type: 'league',
       eventName: 'Thursday Night Mixed',
       patternId: `${SAMPLE_PREFIX}pattern-sport`,

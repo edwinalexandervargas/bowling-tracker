@@ -3,7 +3,7 @@ import { Link } from 'react-router'
 import { useGameStore } from '../store/gameStore'
 import { summarize, nights, byLeague, byPattern, leagueKey, houseShotSessions } from '../stats/slices'
 import { gameScore, pct, fmtPct } from '../stats/stats'
-import { sessionsInPeriod, type Period } from '../stats/period'
+import { periodLabel, sessionsInPeriod, type Period } from '../stats/period'
 import { count } from '../format'
 import { TrendChart } from '../components/TrendChart'
 import { LeagueCard } from '../components/LeagueCard'
@@ -62,6 +62,9 @@ export function HomeScreen() {
   const recent = useMemo(() => nights(sessions).slice(0, 3), [sessions])
 
   const { score, shots } = summary
+  // Nothing to show, but a longer period would have something
+  const hasOlderGames =
+    score.games === 0 && period !== 'year' && summarize(sessionsInPeriod(sessions, 'year')).score.games > 0
   const strikePct = pct(shots.strikes, shots.strikeChances)
   const sparePct = pct(shots.spares, shots.spareChances)
   const singlePct = pct(shots.singlePinSpares, shots.singlePinChances)
@@ -95,8 +98,12 @@ export function HomeScreen() {
       {score.games === 0 ? (
         <Card className="p-8 text-center">
           <PinRack className="mx-auto h-10 w-10 text-muted" />
-          <p className="mt-3 font-medium">No completed games this {period}</p>
-          <p className="text-sm text-muted">Bowl a game on the Score tab to see your trend.</p>
+          <p className="mt-3 font-medium">No completed games in the {periodLabel(period)}</p>
+          <p className="text-sm text-muted">
+            {hasOlderGames
+              ? 'Pick a longer period to see your earlier games.'
+              : 'Bowl a game on the Score tab to see your trend.'}
+          </p>
         </Card>
       ) : (
         <>
@@ -104,7 +111,7 @@ export function HomeScreen() {
             <p className="text-sm font-medium text-muted">{leagueLabel ? `${leagueLabel} average` : 'Average'}</p>
             <div className="flex items-baseline gap-2">
               <span className="num text-7xl font-semibold text-accent">{score.average}</span>
-              <span className="text-sm text-muted">{count(score.games, 'game')}</span>
+              <span className="text-sm text-muted">{count(score.games, 'game')} · {periodLabel(period)}</span>
             </div>
             <div className="mt-4">
               <TrendChart values={trend} average={score.average} />

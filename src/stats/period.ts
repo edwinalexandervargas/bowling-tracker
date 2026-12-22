@@ -2,11 +2,16 @@ import type { Session } from '../types'
 
 export type Period = 'week' | 'month' | 'year'
 
-// TODO(Edwin): write this test-first in period.test.ts.
-// Return only the sessions whose date falls in the current week / month / year
-// relative to `now`. Decide: is "week" the last 7 days or since Monday?
-// Stub: returns everything so the Home screen renders meanwhile.
-// eslint-disable-next-line @typescript-eslint/no-unused-vars -- stub: remove this line once the params are used
-export function sessionsInPeriod(sessions: Session[], _period: Period, _now: Date = new Date()): Session[] {
-  return sessions
+const DAYS: Record<Period, number> = { week: 7, month: 30, year: 365 }
+
+// "last 7 days": shown next to the numbers so it's clear what they cover.
+export const periodLabel = (period: Period): string => `last ${DAYS[period]} days`
+
+// The nights from the last 7, 30 or 365 days, counted back from this moment
+// rather than from midnight. That way a weekly league's last night stays on show
+// through league day, until about the time tonight's starts.
+export function sessionsInPeriod(sessions: Session[], period: Period, now: Date = new Date()): Session[] {
+  const start = new Date(now)
+  start.setDate(start.getDate() - DAYS[period]) // same clock time, also across a daylight saving change
+  return sessions.filter((s) => new Date(s.date) >= start)
 }
