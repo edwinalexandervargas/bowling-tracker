@@ -17,7 +17,7 @@ const FIELDS: Record<System, { label: string; placeholder: string; unit: 'in' | 
   '2ls': [
     { label: 'Pin to PAP', placeholder: '5', unit: 'in' },
     { label: 'PSA to PAP', placeholder: '4', unit: 'in' },
-    { label: 'Pin buffer', placeholder: '3', unit: 'in' },
+    { label: 'Pin to center of grip', placeholder: '3 1/2', unit: 'in' },
   ],
   'dual-angle': [
     { label: 'Drilling angle', placeholder: '45', unit: 'deg' },

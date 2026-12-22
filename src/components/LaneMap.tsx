@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
 import type { Hand, OilSheet } from '../types'
+import { ARROW_FEET, boardAt, lineZones, POCKET, type Line } from '../oil/lines'
 import { BOARDS, boardVolumes, LANE_FEET, laneAreas } from '../oil/oil'
 
 // Drawing units. The lane is stretched sideways: to scale it would be a 60 ft sliver.
@@ -23,7 +24,12 @@ const PINS = [0, 1, 2, 3].flatMap((row) => Array.from({ length: row + 1 }, (_, i
 
 // The lane as the bowler sees it from the foul line, painted with the oil from a pattern
 // sheet, over bars of how much oil each board gets. Boards are numbered from the bowler's side.
-export function LaneMap({ sheet, hand = 'right', className = '' }: { sheet: OilSheet; hand?: Hand; className?: string }) {
+export function LaneMap({ sheet, line, hand = 'right', className = '' }: {
+  sheet: OilSheet
+  line?: Line       // drawn on top of the oil
+  hand?: Hand
+  className?: string
+}) {
   const areas = useMemo(() => laneAreas(sheet), [sheet])
   const volumes = useMemo(() => boardVolumes(sheet), [sheet])
   const most = Math.max(...volumes, 1)
@@ -32,7 +38,7 @@ export function LaneMap({ sheet, hand = 'right', className = '' }: { sheet: OilS
     <svg
       viewBox={`0 0 ${W} ${H}`}
       role="img"
-      aria-label={`Lane map. Oil runs to ${areas[0]?.far ?? 0} feet. The middle board gets ${volumes[19]} microliters, board 5 gets ${volumes[4]} on the left and ${volumes[34]} on the right.`}
+      aria-label={`Lane map. Oil runs to ${areas[0]?.far ?? 0} feet. The middle board gets ${volumes[19]} microliters, board 5 gets ${volumes[4]} on the left and ${volumes[34]} on the right.${line ? ` The suggested area crosses the arrows around board ${line.arrows} and turns around board ${line.breakpoint}.` : ''}`}
       className={className}
     >
       {PINS.map((p, i) => (
@@ -59,13 +65,15 @@ export function LaneMap({ sheet, hand = 'right', className = '' }: { sheet: OilS
         <path key={b} d={`M${middle(b) - 3} ${y(feet) + 5}L${middle(b)} ${y(feet) - 5}L${middle(b) + 3} ${y(feet) + 5}Z`} fill="var(--color-ink)" />
       ))}
 
+      {line && <Path line={line} hand={hand} />}
+
       {[0, 10, 20, 30, 40, 50, 60].map((feet) => (
         <text key={feet} x={LANE_X - 6} y={y(feet) + 4} textAnchor="end" fontSize="11" fill="var(--color-muted)">
           {feet === 60 ? '60 ft' : feet}
         </text>
       ))}
       {[5, 10, 15, 20, 25, 30, 35].map((n) => (
-        <text key={n} x={middle(hand === 'left' ? n : BOARDS + 1 - n)} y={FOUL_Y + 16} textAnchor="middle" fontSize="11" fill="var(--color-muted)">
+        <text key={n} x={middle(boardAt(n, hand))} y={FOUL_Y + 16} textAnchor="middle" fontSize="11" fill="var(--color-muted)">
           {n}
         </text>
       ))}
@@ -84,5 +92,28 @@ export function LaneMap({ sheet, hand = 'right', className = '' }: { sheet: OilS
       <text x={LANE_X - 6} y={BARS_Y + 8} textAnchor="end" fontSize="11" fill="var(--color-muted)">{most}</text>
       <text x={LANE_X - 6} y={BARS_Y + BARS_H} textAnchor="end" fontSize="11" fill="var(--color-muted)">0</text>
     </svg>
+  )
+}
+
+// The area to play: through the arrows to the breakpoint, then narrowing into the pocket.
+// A band with a thin line down its middle, because the advice is an area, not a board.
+function Path({ line, hand }: { line: Line; hand: Hand }) {
+  const zones = lineZones(line)
+  const at = (board: number, feet: number) => `${middle(boardAt(board, hand))} ${y(feet)}`
+  const { breakpointFeet: turn } = line
+  // Curves bend from just past the breakpoint
+  const edge = (side: 'from' | 'to') => {
+    const pocket = POCKET + (side === 'from' ? -0.75 : 0.75)
+    return { start: at(zones.laydown[side], 0), arrows: at(zones.arrows[side], ARROW_FEET), turn: at(zones.breakpoint[side], turn), bend: at(zones.breakpoint[side], turn + 4), pocket: at(pocket, LANE_FEET) }
+  }
+  const a = edge('from')
+  const b = edge('to')
+  const band = `M${a.start}L${a.arrows}L${a.turn}Q${a.bend} ${a.pocket}L${b.pocket}Q${b.bend} ${b.turn}L${b.arrows}L${b.start}Z`
+  const centre = `M${at(line.laydown, 0)}L${at(line.arrows, ARROW_FEET)}L${at(line.breakpoint, turn)}Q${at(line.breakpoint, turn + 4)} ${at(POCKET, LANE_FEET)}`
+  return (
+    <g strokeLinejoin="round">
+      <path d={band} fill="var(--color-path)" fillOpacity="0.5" stroke="var(--color-ink)" strokeWidth="1.25" />
+      <path d={centre} fill="none" stroke="var(--color-ink)" strokeWidth="1.5" strokeDasharray="5 4" />
+    </g>
   )
 }

@@ -3,7 +3,7 @@ import { useGameStore } from '../store/gameStore'
 import { blockedForGuest } from '../guest/guestStore'
 import { parseInches, formatInches } from '../measure/inches'
 import { parseBallWeight, parseUsbcNumber } from '../profile/profileFields'
-import type { BowlingStyle, Hand } from '../types'
+import type { BowlingStyle, Hand, Level } from '../types'
 import { Page } from '../components/ui'
 import { dangerButton, inputClass, primaryButton, secondaryButton, textButton, toggleClass } from '../components/styles'
 import { count } from '../format'
@@ -14,6 +14,8 @@ const styleLabels: Record<BowlingStyle, string> = {
   'one-handed': 'One-handed',
   thumbless: 'Thumbless',
 }
+const revLabels: Record<Level, string> = { low: 'Low', medium: 'Medium', high: 'High' }
+const speedLabels: Record<Level, string> = { low: 'Slow', medium: 'Medium', high: 'Fast' }
 
 // Row of toggle buttons. Tapping the selected option again clears it (fields are optional).
 function Segmented<T extends string>({ label, labels, value, onChange }: {
@@ -216,7 +218,9 @@ function BowlerInfoSection() {
     profile?.usbcNumber !== undefined ||
     profile?.ballWeight !== undefined ||
     profile?.hand !== undefined ||
-    profile?.style !== undefined
+    profile?.style !== undefined ||
+    profile?.revRate !== undefined ||
+    profile?.ballSpeed !== undefined
   const [editing, setEditing] = useState(false)
 
   if (hasInfo && !editing) {
@@ -232,6 +236,14 @@ function BowlerInfoSection() {
                   .filter(Boolean)
                   .join(', ') || '—'}
               </dd>
+            </div>
+            <div className="flex gap-2">
+              <dt className="text-muted">Rev rate</dt>
+              <dd>{profile?.revRate ? revLabels[profile.revRate] : '—'}</dd>
+            </div>
+            <div className="flex gap-2">
+              <dt className="text-muted">Ball speed</dt>
+              <dd>{profile?.ballSpeed ? speedLabels[profile.ballSpeed] : '—'}</dd>
             </div>
             <div className="flex gap-2">
               <dt className="text-muted">USBC #</dt>
@@ -261,6 +273,8 @@ function BowlerInfoForm({ onDone, canCancel }: { onDone: () => void; canCancel: 
   const [weight, setWeight] = useState(profile?.ballWeight !== undefined ? String(profile.ballWeight) : '')
   const [hand, setHand] = useState(profile?.hand)
   const [style, setStyle] = useState(profile?.style)
+  const [revRate, setRevRate] = useState(profile?.revRate)
+  const [ballSpeed, setBallSpeed] = useState(profile?.ballSpeed)
   const [errors, setErrors] = useState<string[]>([])
 
   function handleSave(e: React.FormEvent) {
@@ -276,7 +290,7 @@ function BowlerInfoForm({ onDone, canCancel }: { onDone: () => void; canCancel: 
     if (usbcNumber === null || ballWeight === null) return
     if (blockedForGuest()) return
 
-    updateProfile({ usbcNumber, ballWeight, hand, style })
+    updateProfile({ usbcNumber, ballWeight, hand, style, revRate, ballSpeed })
     onDone() // swaps back to the read-only view
   }
 
@@ -286,6 +300,11 @@ function BowlerInfoForm({ onDone, canCancel }: { onDone: () => void; canCancel: 
 
       <Segmented label="Hand" labels={handLabels} value={hand} onChange={setHand} />
       <Segmented label="Style" labels={styleLabels} value={style} onChange={setStyle} />
+      <Segmented label="Rev rate" labels={revLabels} value={revRate} onChange={setRevRate} />
+      <div>
+        <Segmented label="Ball speed" labels={speedLabels} value={ballSpeed} onChange={setBallSpeed} />
+        <p className="mt-1 text-xs text-muted">On the monitor: slow is under 15 mph, fast is over 17. Both are used to suggest a line on a pattern.</p>
+      </div>
 
       <label className="block">
         <span className="text-sm text-muted">USBC # (optional)</span>

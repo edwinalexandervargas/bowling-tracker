@@ -3,13 +3,17 @@ import { useParams } from 'react-router'
 import { useGameStore } from '../store/gameStore'
 import { blockedForGuest } from '../guest/guestStore'
 import { LaneMap } from '../components/LaneMap'
+import { HowToPlay } from '../components/HowToPlay'
 import { OilForm } from '../components/OilForm'
 import { StatTile } from '../components/StatTile'
 import { Card, Page } from '../components/ui'
 import { primaryButton, secondaryButton, textButton } from '../components/styles'
+import { suggestLine } from '../oil/lines'
+import { pickBalls } from '../oil/ballPicks'
+import { loadBallsTaken, saveBallsTaken } from '../oil/ballsTaken'
 import { oilLength, oilTotals, outsideRatio, sheetWarnings } from '../oil/oil'
 import { emptyDraft, oilToDraft, validateOilDraft, type OilDraft, type OilErrors } from '../oil/oilDraft'
-import type { Pattern } from '../types'
+import type { OilSheet, Pattern } from '../types'
 
 const BACK = { to: '/patterns', label: 'Patterns' }
 
@@ -30,13 +34,26 @@ export function PatternLaneScreen() {
 // One pattern's lane. With no loads saved yet it opens straight on the form.
 function PatternLane({ pattern }: { pattern: Pattern }) {
   const updatePattern = useGameStore((s) => s.updatePattern)
-  const hand = useGameStore((s) => s.profile?.hand)
+  const profile = useGameStore((s) => s.profile)
+  const hand = profile?.hand
+  const balls = useGameStore((s) => s.balls)
+  const specs = useGameStore((s) => s.ballSpecs)
+  const [slots, setSlots] = useState(loadBallsTaken)
+  const [pickedId, setPickedId] = useState<string | null>(null)
   const [draft, setDraft] = useState<OilDraft | null>(() => (pattern.oil ? null : emptyDraft()))
   const [errors, setErrors] = useState<OilErrors | null>(null)
 
   // While typing, the lane follows along as soon as every row makes sense
   const typed = useMemo(() => (draft ? validateOilDraft(draft) : null), [draft])
   const sheet = typed ? (typed.ok ? typed.value : null) : (pattern.oil ?? null)
+  // The advice is for a saved lane, not one still being typed
+  const picks = useMemo(() => {
+    if (draft || !sheet) return null
+    const bag = balls.map((ball) => ({ ball, spec: specs.find((s) => s.id === ball.specId) }))
+    return pickBalls(sheet, hand ?? 'right', profile ?? {}, bag, slots)
+  }, [draft, sheet, hand, profile, balls, specs, slots])
+  const picked = picks && ([picks.start, ...picks.weaker, ...picks.stronger, ...picks.extra, ...picks.rest].find((p) => p?.bag.ball.id === pickedId) ?? picks.start)
+  const line = picks && sheet ? suggestLine(oilLength(sheet), profile ?? {}, picked?.hook) : null
   const warnings = sheet ? sheetWarnings(sheet, pattern) : []
 
   function handleSubmit(e: FormEvent) {
@@ -83,18 +100,21 @@ function PatternLane({ pattern }: { pattern: Pattern }) {
 
         {sheet ? (
           <>
-            <div className="space-y-3">
+            {/* On a computer the lane stays put while the ball list scrolls */}
+            <div className={`space-y-3 ${draft ? '' : 'lg:sticky lg:top-4'}`}>
             {warnings.map((w) => (
               <Card key={w} className="p-4 text-sm text-accent"><p role="status">{w}</p></Card>
             ))}
             <Card className="p-3">
-              <LaneMap sheet={sheet} hand={hand} className="mx-auto block max-h-[80dvh] w-full max-w-sm" />
+              <LaneMap sheet={sheet} line={line ?? undefined} hand={hand} className="mx-auto block max-h-[80dvh] w-full max-w-sm" />
               <p className="mt-2 text-center text-xs text-muted">
                 Darker blue is more oil. Bars show microliters on each board, counted from the {hand ?? 'right'}.
               </p>
             </Card>
             </div>
-            <div className={draft ? 'lg:col-start-2' : ''}>
+            <div className={`space-y-6 ${draft ? 'lg:col-start-2' : ''}`}>
+              {picks && line && <HowToPlay sheet={sheet} picks={picks} picked={picked} line={line} onPick={setPickedId}
+                slots={slots} onSlots={(n) => { setSlots(n); saveBallsTaken(n) }} />}
               <Totals sheet={sheet} />
             </div>
           </>
@@ -106,7 +126,7 @@ function PatternLane({ pattern }: { pattern: Pattern }) {
   )
 }
 
-function Totals({ sheet }: { sheet: NonNullable<Pattern['oil']> }) {
+function Totals({ sheet }: { sheet: OilSheet }) {
   const { forward, reverse, total } = oilTotals(sheet)
   const ratios = [outsideRatio(sheet, 'left'), outsideRatio(sheet, 'right')]
   const show = (ratio: number | null) => (ratio === null ? 'Dry' : `${ratio}:1`)

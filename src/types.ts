@@ -5,7 +5,7 @@ export type Layout =
       system: '2ls'          // e.g. 5 x 4 x 3
       pinToPap: number
       psaToPap: number
-      pinBuffer: number
+      pinBuffer: number      // pin to center of grip on Storm's 2LS sheet; the name is kept for saved balls
     }
   | {
       system: 'dual-angle'   // e.g. 45° x 4 1/2 x 30°
@@ -118,7 +118,11 @@ export type BowlerProfile = {
   ballWeight?: number    // whole lbs; default for new balls
   hand?: Hand
   style?: BowlingStyle
+  revRate?: Level
+  ballSpeed?: Level       // low is slow
 }
+
+export type Level = 'low' | 'medium' | 'high'
 
 export type Hand = 'left' | 'right'
 // 'one-handed' = thumb in (conventional); 'thumbless' = one-handed, two fingers

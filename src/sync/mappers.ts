@@ -18,6 +18,7 @@ const FIELDS: Record<Table, Field[]> = {
   profiles: [
     ['papOver', 'pap_over'], ['papUp', 'pap_up'], ['usbcNumber', 'usbc_number'],
     ['ballWeight', 'ball_weight'], ['hand', 'hand'], ['style', 'style'],
+    ['revRate', 'rev_rate'], ['ballSpeed', 'ball_speed'],
   ],
   ball_specs: [
     ['name', 'name'], ['brand', 'brand'], ['rg', 'rg'], ['differential', 'differential'],

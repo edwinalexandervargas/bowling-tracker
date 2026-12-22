@@ -1,0 +1,179 @@
+import type { ReactNode } from 'react'
+import { Link } from 'react-router'
+import { useGameStore } from '../store/gameStore'
+import { ballName } from '../arsenal/ballLabel'
+import { formatLayout } from '../arsenal/formatLayout'
+import { coverOf, patternPlay, type PatternPlay, type Pick, type Picks } from '../oil/ballPicks'
+import { lineZones, oilEdge, shapeName, type Line, type Zone } from '../oil/lines'
+import type { OilSheet } from '../types'
+import { Card, SectionTitle } from './ui'
+import { StatTile } from './StatTile'
+
+const LENGTH: Record<PatternPlay['length'], string> = {
+  short: 'Short oil. Play further out and straight. Calls for urethane or a smooth ball with a weak core.',
+  medium: 'Medium length. Room for some angle. Calls for a benchmark: medium cover, medium core.',
+  long: 'Long oil. Little lane is left to hook back, so play inside and straighter. Calls for a strong cover and core.',
+}
+const VOLUME: Record<PatternPlay['volume'], string> = {
+  light: 'Light volume. Calls for pearls or polish, and lower differential.',
+  medium: 'Medium volume. Calls for a medium cover and core.',
+  heavy: 'Heavy volume. Calls for a strong, dull cover and high differential.',
+}
+const SHAPE: Record<PatternPlay['shape'], string> = {
+  flat: 'Flat. The outside gives little help on a miss, so smoother balls come first.',
+  'some help': 'Some help. A small miss outside still has a chance to come back.',
+  forgiving: 'Forgiving. Misses outside find friction and come back.',
+}
+const COVER = { solid: 'Solid', hybrid: 'Hybrid', pearl: 'Pearl', urethane: 'Urethane' }
+const KIND = { weak: 'Weak', medium: 'Medium', strong: 'Strong' }
+const LAYOUT = { mild: 'mild layout', benchmark: 'benchmark layout', strong: 'strong layout' }
+const range = (z: Zone) => `${z.from}-${z.to}`
+
+// How a pattern generally plays, which balls suit it, and where to throw the one picked.
+export function HowToPlay({ sheet, picks, picked, line, onPick, slots, onSlots }: {
+  sheet: OilSheet
+  picks: Picks
+  picked: Pick | null
+  line: Line
+  onPick: (ballId: string) => void
+  slots: number                    // how many balls are coming along
+  onSlots: (slots: number) => void
+}) {
+  const profile = useGameStore((s) => s.profile)
+  const specs = useGameStore((s) => s.ballSpecs)
+  const hand = profile?.hand ?? 'right'
+  const play = patternPlay(sheet, hand)
+  const edge = oilEdge(sheet, hand)
+  const zones = lineZones(line)
+  const missing = [!profile?.hand && 'hand', !profile?.revRate && 'rev rate', !profile?.ballSpeed && 'ball speed'].filter(Boolean)
+  const sorted = [picks.start, ...picks.weaker, ...picks.stronger, ...picks.extra, ...picks.rest].filter(Boolean).length
+  const list = (balls: Pick[]) => <BallList balls={balls} picked={picked} onPick={onPick} />
+
+  return (
+    <>
+      <section>
+        <SectionTitle>How it plays</SectionTitle>
+        <Card className="space-y-2 p-4 text-sm">
+          <Fact value={`${play.feet} ft`}>{LENGTH[play.length]}</Fact>
+          <Fact value={`${play.ml} mL`}>{VOLUME[play.volume]}</Fact>
+          <Fact value={play.ratio === null ? 'Dry' : `${play.ratio}:1`}>{SHAPE[play.shape]}</Fact>
+        </Card>
+      </section>
+
+      <section className="space-y-3">
+        <SectionTitle>{picked ? `Where to play the ${ballName(picked.bag.ball, specs)}` : 'Where to play'}</SectionTitle>
+        <div className="grid grid-cols-3 gap-2" aria-live="polite">
+          <StatTile label="Laydown" value={range(zones.laydown)} />
+          <StatTile label="Arrows" value={range(zones.arrows)} />
+          <StatTile label="Breakpoint" value={range(zones.breakpoint)} />
+        </div>
+        <p className="text-sm text-muted">
+          <span className="font-medium text-ink">{shapeName(line)}.</span> Laydown is where the ball touches the lane, so put your feet wherever gets it there.
+          {edge && ` The oil drops off outside board ${edge.board}.`}
+        </p>
+        {missing.length > 0 && (
+          <p className="text-sm text-muted">
+            Your {missing.join(', ')} {missing.length > 1 ? "aren't" : "isn't"} filled in, so this uses an average bowler there.{' '}
+            <Link to="/profile" className="font-medium text-accent underline underline-offset-4">Fill in your profile</Link>
+          </p>
+        )}
+      </section>
+
+      <section className="space-y-4">
+        <SectionTitle>Which ball</SectionTitle>
+        {picks.start ? (
+          <>
+            <Slots value={Math.min(slots, sorted)} max={sorted} onChange={onSlots} />
+            <Group title="Start with" note="The closest match in your bag for this length and volume.">{list([picks.start])}</Group>
+            {picks.weaker.length > 0 && (
+              <Group title="If it hooks too much" note="Move your feet 2 boards in and your target 1. Still too much? Go weaker.">{list(picks.weaker)}</Group>
+            )}
+            {picks.stronger.length > 0 && (
+              <Group title="If it won't hook" note="Move your feet 2 boards out and your target 1. Still sliding? Go stronger.">{list(picks.stronger)}</Group>
+            )}
+            {picks.extra.length > 0 && (
+              <Group title="Fills the bag" note="The same kind as a ball above, or suits this oil least.">{list(picks.extra)}</Group>
+            )}
+            {picks.rest.length > 0 && <Group title="Leave at home" note="Strongest first.">{list(picks.rest)}</Group>}
+          </>
+        ) : (
+          <Card className="p-4 text-sm text-muted">
+            {picks.unknown.length > 0 ? 'Your balls need a coverstock, RG and differential before they can be sorted.' : 'Add your balls to see which ones suit this pattern.'}{' '}
+            <Link to="/arsenal" className="font-medium text-accent underline underline-offset-4">Go to Arsenal</Link>
+          </Card>
+        )}
+        {picks.start && picks.unknown.length > 0 && (
+          <p className="text-sm text-muted">
+            Not sorted, because the RG, differential or cover type (solid, hybrid, pearl or urethane) is missing: {picks.unknown.map((b) => ballName(b.ball, specs)).join(', ')}.
+          </p>
+        )}
+        <p className="text-xs text-muted">
+          A general guide: balls are grouped by cover, surface, RG, differential and layout, then matched to the oil. It doesn't account for the lane surface or how the oil breaks down.
+        </p>
+      </section>
+    </>
+  )
+}
+
+function Slots({ value, max, onChange }: { value: number; max: number; onChange: (value: number) => void }) {
+  const button = 'flex h-tap w-tap items-center justify-center rounded-lg bg-raised text-xl font-medium disabled:opacity-40'
+  return (
+    <Card className="flex items-center justify-between gap-3 p-3 pl-4">
+      <span id="slots-label" className="font-medium">Balls I'm bringing</span>
+      <div role="group" aria-labelledby="slots-label" className="flex items-center gap-1">
+        <button type="button" aria-label="One less" disabled={value <= 1} onClick={() => onChange(value - 1)} className={button}>−</button>
+        <span aria-live="polite" className="num w-10 text-center text-2xl font-semibold">{value}</span>
+        <button type="button" aria-label="One more" disabled={value >= max} onClick={() => onChange(value + 1)} className={button}>+</button>
+      </div>
+    </Card>
+  )
+}
+
+function Fact({ value, children }: { value: string; children: ReactNode }) {
+  return (
+    <p className="flex gap-3">
+      <span className="num w-16 shrink-0 font-semibold text-accent">{value}</span>
+      <span>{children}</span>
+    </p>
+  )
+}
+
+function Group({ title, note, children }: { title: string; note: string; children: ReactNode }) {
+  return (
+    <div>
+      <h3 className="font-medium">{title}</h3>
+      <p className="mb-2 text-sm text-muted">{note}</p>
+      {children}
+    </div>
+  )
+}
+
+// Tap a ball to see where to play it on the lane.
+function BallList({ balls, picked, onPick }: { balls: Pick[]; picked: Pick | null; onPick: (ballId: string) => void }) {
+  const specs = useGameStore((s) => s.ballSpecs)
+  return (
+    <ul className="space-y-2">
+      {balls.map((p) => {
+        const { ball, spec } = p.bag
+        const on = p.bag.ball.id === picked?.bag.ball.id
+        return (
+          <li key={ball.id}>
+            <button type="button" aria-pressed={on} onClick={() => onPick(ball.id)}
+              className={`min-h-tap w-full rounded-xl bg-surface px-4 py-2 text-left transition active:bg-raised ${on ? 'ring-2 ring-accent' : 'ring-1 ring-line'}`}>
+              <span className="block font-medium">{ballName(ball, specs)}</span>
+              <span className="block text-sm">{KIND[p.category.cover]} cover, {p.category.core} core</span>
+              <span className="block text-sm text-muted">
+                {[
+                  `${COVER[coverOf(p.bag)!]} ${ball.surface}`,
+                  `${p.category.rg} RG ${spec!.rg}`,
+                  `${p.category.differential} diff ${spec!.differential!.toFixed(3)}`,
+                ].join(' · ')}
+              </span>
+              <span className="block text-sm text-muted">{formatLayout(ball.layout)} · {LAYOUT[p.category.layout]}</span>
+            </button>
+          </li>
+        )
+      })}
+    </ul>
+  )
+}

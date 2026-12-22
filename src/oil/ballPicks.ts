@@ -1,0 +1,188 @@
+import type { Ball, BallSpec, Hand, Level, OilSheet } from '../types'
+import type { Bowler } from './lines'
+import { layoutKind, layoutStrength, type LayoutKind } from './layoutStrength'
+import { oilLength, oilTotals, outsideRatio } from './oil'
+
+// Which balls suit a pattern, in two steps: sort every ball into a category from its cover
+// and core numbers, then match the categories to what the oil calls for.
+//
+// Where the numbers come from:
+// - RG and differential ranges: BowlersMart, "The effects of RG and differential".
+// - Cover and core for each length and volume: Storm's oil pattern guide.
+// - Layouts: Storm's 2LS drilling sheet, in layoutStrength.ts.
+// - Short oil wants low differential: Kegel, "The long and the short of it".
+// - No two balls that do the same thing in a bag: National Bowling Academy.
+// How ties are settled, and how much the bowler counts, is this app's own judgement.
+export type BagBall = { ball: Ball; spec?: BallSpec }
+export type Cover = 'solid' | 'hybrid' | 'pearl' | 'urethane'
+export type Strength = 'weak' | 'medium' | 'strong'
+export type Category = {
+  rg: Level
+  differential: Level
+  asymmetrical: boolean
+  cover: Strength
+  core: Strength          // with the layout counted in
+  coreValue: number       // the same on a finer scale, 1 weak to 3 strong
+  layout: LayoutKind
+}
+
+const STRENGTHS: Strength[] = ['weak', 'medium', 'strong']
+const rank = (s: Strength) => STRENGTHS.indexOf(s) + 1          // 1 to 3
+const clamp = (n: number, min: number, max: number) => Math.max(min, Math.min(max, n))
+const strength = (n: number) => STRENGTHS[clamp(n, 1, 3) - 1]
+
+// "Solid Urethane" is urethane, so that is looked for first. Many balls carry their cover
+// in the name ("Phaze II Pearl"), which helps when the coverstock is blank.
+export function coverOf({ spec }: BagBall): Cover | null {
+  for (const text of [spec?.coverstock, spec?.name]) {
+    const found = (['urethane', 'hybrid', 'pearl', 'solid'] as const).find((c) => text?.toLowerCase().includes(c))
+    if (found) return found
+  }
+  return null
+}
+
+const isPolished = (surface: string) => /polish|power edge|gloss|compound/i.test(surface)
+const gritOf = (surface: string) => Number(/\d{3,5}/.exec(surface)?.[0]) || null
+
+const rgLevel = (rg: number): Level => (rg <= 2.51 ? 'low' : rg <= 2.56 ? 'medium' : 'high')
+const diffLevel = (diff: number): Level => (diff <= 0.025 ? 'low' : diff <= 0.046 ? 'medium' : 'high')
+
+// Null when the cover type, RG or differential is missing: sorting would be a guess.
+export function categorize(bag: BagBall): Category | null {
+  const cover = coverOf(bag)
+  const { rg, differential, massBiasDiff = 0 } = bag.spec ?? {}
+  if (!cover || rg === undefined || differential === undefined) return null
+
+  // The type sets the cover, then the surface on this very ball moves it a step
+  const grit = gritOf(bag.ball.surface)
+  const bySurface = isPolished(bag.ball.surface) ? -1 : grit !== null && grit <= 2000 ? 1 : 0
+  const byType = { solid: 3, hybrid: 2, pearl: 1, urethane: 1 }[cover]
+
+  // Differential is how much the core flares; a high RG spins up later and tames it
+  const byDiff = { low: 1, medium: 2, high: 3 }[diffLevel(differential)]
+  const undrilled = clamp(byDiff - (rgLevel(rg) === 'high' ? 1 : 0), 1, 3)
+  const coreValue = clamp(undrilled + layoutStrength(bag.ball.layout), 1, 3)
+  const layout = layoutKind(bag.ball.layout)
+  return {
+    rg: rgLevel(rg),
+    differential: diffLevel(differential),
+    asymmetrical: massBiasDiff > 0,
+    cover: cover === 'urethane' ? 'weak' : strength(byType + bySurface),
+    core: strength(undrilled + { mild: -1, benchmark: 0, strong: 1 }[layout]),
+    coreValue,
+    layout,
+  }
+}
+
+export type PatternPlay = {
+  length: 'short' | 'medium' | 'long'
+  volume: 'light' | 'medium' | 'heavy'
+  shape: 'flat' | 'some help' | 'forgiving'
+  feet: number
+  ml: number
+  ratio: number | null   // null: dry outside
+}
+
+export function patternPlay(sheet: OilSheet, hand: Hand): PatternPlay {
+  const feet = oilLength(sheet)
+  const ml = oilTotals(sheet).total
+  const ratio = outsideRatio(sheet, hand)
+  return {
+    feet, ml, ratio,
+    length: feet <= 37 ? 'short' : feet <= 42 ? 'medium' : 'long',
+    volume: ml < 22 ? 'light' : ml <= 26 ? 'medium' : 'heavy',
+    shape: ratio === null || ratio > 8 ? 'forgiving' : ratio < 4 ? 'flat' : 'some help',
+  }
+}
+
+// What the charts call for, 1 weak to 3 strong. Length and volume count the same.
+const BY_LENGTH = { short: { cover: 2, core: 1 }, medium: { cover: 2, core: 2 }, long: { cover: 3, core: 3 } }
+const BY_VOLUME = { light: { cover: 1, core: 1 }, medium: { cover: 2, core: 2 }, heavy: { cover: 3, core: 3 } }
+type Need = { cover: number; core: number }
+
+function needOf(play: PatternPlay, { revRate = 'medium', ballSpeed = 'medium' }: Bowler): Need {
+  // More hand or less speed already hooks the ball, so it needs a little less core
+  const bowler = { low: 0.2, medium: 0, high: -0.2 }[revRate] + { low: -0.2, medium: 0, high: 0.2 }[ballSpeed]
+  const byLength = BY_LENGTH[play.length]
+  const byVolume = BY_VOLUME[play.volume]
+  return { cover: (byLength.cover + byVolume.cover) / 2, core: clamp((byLength.core + byVolume.core) / 2 + bowler, 1, 3) }
+}
+
+// One order from least to most hook. The cover counts more than the core.
+const hookOrder = ({ cover, core }: Need) => cover * 1.5 + core
+const needMet = (c: Category): Need => ({ cover: rank(c.cover), core: c.coreValue })
+
+export type Pick = { bag: BagBall; category: Category; hook: number }   // hook: over or under what the pattern calls for
+export type Picks = {
+  start: Pick | null
+  weaker: Pick[]
+  stronger: Pick[]
+  extra: Pick[]          // fills the last slots: hooks like another pick, or urethane on longer oil
+  rest: Pick[]           // stays home
+  unknown: BagBall[]     // no cover type, so it can't be sorted
+}
+
+export const DEFAULT_SLOTS = 5
+
+// The best set of balls to bring when only some fit: the best match first, then in turn a
+// step weaker (the oil thins out through the night) and a step stronger, each a different
+// category from the others so that every slot adds a reaction.
+export function pickBalls(sheet: OilSheet, hand: Hand, bowler: Bowler, bag: BagBall[], slots = DEFAULT_SLOTS): Picks {
+  const play = patternPlay(sheet, hand)
+  const need = needOf(play, bowler)
+  const unknown = bag.filter((b) => categorize(b) === null)
+  const known = bag.flatMap((b): Pick[] => {
+    const category = categorize(b)
+    return category ? [{ bag: b, category, hook: hookOrder(needMet(category)) - hookOrder(need) }] : []
+  })
+
+  const isUrethane = (p: Pick) => coverOf(p.bag) === 'urethane'
+  const suits = (p: Pick) => play.length === 'short' || !isUrethane(p)
+
+  // Settles ties between balls of the same strength
+  const tie = (p: Pick) => {
+    const cover = coverOf(p.bag)
+    // A flat pattern punishes a sudden move, so smooth covers come before pearls
+    const sudden = play.shape === 'flat' ? (cover === 'pearl' ? 0.3 : cover === 'hybrid' ? 0.15 : 0) : 0
+    // Long or heavy oil: an asymmetrical core and a rougher surface. Otherwise symmetrical.
+    const strongOil = play.length === 'long' || play.volume === 'heavy'
+    const core = p.category.asymmetrical === strongOil ? 0 : 0.1
+    const surface = strongOil ? ((isPolished(p.bag.ball.surface) ? 5000 : (gritOf(p.bag.ball.surface) ?? 3000)) / 1000) * 0.01 : 0
+    return sudden + core + surface
+  }
+  const misfit = (p: Pick) =>
+    play.length === 'short' && isUrethane(p)
+      ? 0
+      : Math.abs(rank(p.category.cover) - need.cover) + Math.abs(p.category.coreValue - need.core) + tie(p)
+
+  const best = known.filter(suits).sort((a, b) => misfit(a) - misfit(b))
+  const start = best[0] ?? null
+  if (!start) return { start, weaker: [], stronger: [], extra: [], rest: known, unknown }
+
+  const same = (a: Pick, b: Pick) => a.category.cover === b.category.cover && a.category.core === b.category.core && isUrethane(a) === isUrethane(b)
+  const step = (p: Pick) => Math.abs(p.hook - start.hook)
+  const taken = [start]
+  const next = (side: -1 | 1) =>
+    best
+      .filter((p) => (p.hook - start.hook) * side > 0 && !taken.some((t) => same(p, t)))
+      .sort((a, b) => step(a) + tie(a) - step(b) - tie(b))[0]
+
+  for (let side: -1 | 1 = -1; taken.length < slots; side = side === -1 ? 1 : -1) {
+    const pick = next(side) ?? next(side === -1 ? 1 : -1)
+    if (!pick) break
+    taken.push(pick)
+  }
+
+  // Slots left over once every different category is in
+  const others = [...best, ...known.filter((p) => !suits(p))].filter((p) => !taken.includes(p))
+  const extra = others.slice(0, Math.max(0, slots - taken.length))
+  const byStep = (a: Pick, b: Pick) => step(a) - step(b)
+  return {
+    start,
+    weaker: taken.filter((p) => p.hook < start.hook).sort(byStep),
+    stronger: taken.filter((p) => p.hook > start.hook).sort(byStep),
+    extra,
+    rest: others.filter((p) => !extra.includes(p)).sort((a, b) => b.hook - a.hook),
+    unknown,
+  }
+}

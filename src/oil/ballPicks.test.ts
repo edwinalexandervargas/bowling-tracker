@@ -1,0 +1,159 @@
+import { describe, expect, it } from 'vitest'
+import type { Ball, BallSpec, OilSheet } from '../types'
+import { categorize, coverOf, patternPlay, pickBalls, type BagBall } from './ballPicks'
+import { roundThree } from './fixtures'
+
+let n = 0
+const ball = (name: string, coverstock: string | undefined, surface: string, rg?: number, differential?: number, massBiasDiff?: number): BagBall => {
+  const id = `b${n++}`
+  const spec: BallSpec = { id: `s-${id}`, name, brand: 'Storm', rg, differential, massBiasDiff, coverstock }
+  const own: Ball = { id, specId: spec.id, surface, layout: { system: '2ls', pinToPap: 5, psaToPap: 4, pinBuffer: 3 } }
+  return { ball: own, spec }
+}
+
+// A real ten-ball bag, 15 lb specs
+const ionMax = ball('Ion Max', 'NRG Solid', '2000 Abralon', 2.47, 0.055, 0.014)
+const phaze = ball('Phaze II', 'TX-16 Solid', '3000 Abralon', 2.48, 0.051)
+const ionProSolid = ball('Ion Pro Solid', 'TX-16 Solid', '1000 Abralon', 2.47, 0.035, 0.014)
+const alert = ball('Alert', 'HK22 Savvy Hook Solid', '1500 Abralon', 2.478, 0.037)
+const bionic = ball('Bionic', 'NRG Hybrid', '4000', 2.47, 0.05)
+const ionMaxPearl = ball('Ion Max Pearl', 'NRG Pearl', '2000 Abralon', 2.47, 0.055, 0.014)
+const phazePearl = ball('Phaze II Pearl', 'TX-25 Pearl', '2000 Abralon', 2.48, 0.051)
+const ionProPearl = ball('Ion Pro Pearl', 'NRG Pearl', '2000 Abralon', 2.47, 0.035, 0.014)
+const concept = ball('Concept', 'ARC Pearl', '1000', 2.61, 0.02)
+const urethane = ball('Pitch Black 78', 'Stabilyze Solid Urethane', '1000 Abralon', 2.57, 0.022)
+const bag = [concept, bionic, alert, urethane, phaze, ionProSolid, ionProPearl, ionMaxPearl, ionMax, phazePearl]
+
+const sheet = (length: number, outside: number, inside = 0): OilSheet => ({
+  perBoard: 50,
+  forward: [{ left: 2, right: 38, loads: outside, from: 0, to: length }, { left: 10, right: 30, loads: inside, from: 0, to: length - 10 }],
+  reverse: [],
+})
+const names = (balls: { bag: BagBall }[]) => balls.map((b) => b.bag.spec!.name)
+const taken = (p: ReturnType<typeof pickBalls>) => [p.start!, ...p.weaker, ...p.stronger, ...p.extra]
+const pick = (s: OilSheet, slots = 5, bowler = {}) => pickBalls(s, 'left', bowler, bag, slots)
+
+describe('coverOf', () => {
+  it('reads the cover type, and urethane beats solid', () => {
+    expect([ionMax, bionic, ionProPearl, urethane].map(coverOf)).toEqual(['solid', 'hybrid', 'pearl', 'urethane'])
+  })
+  it('falls back to the name of the ball, then gives up', () => {
+    expect(coverOf(ball('Phaze II Pearl', undefined, '2000'))).toBe('pearl')
+    expect(coverOf(ball('Bionic', undefined, '4000'))).toBeNull()
+  })
+})
+
+describe('categorize', () => {
+  const rg = (value: number) => categorize(ball('Ball', 'Solid', '2000', value, 0.04))!.rg
+  const diff = (value: number) => categorize(ball('Ball', 'Solid', '2000', 2.5, value))!.differential
+  const cover = (type: string, surface: string) => categorize(ball('Ball', type, surface, 2.5, 0.04))!.cover
+
+  it('RG: low to 2.51, medium to 2.56, high above', () => {
+    expect([2.46, 2.51, 2.52, 2.56, 2.57, 2.7].map(rg)).toEqual(['low', 'low', 'medium', 'medium', 'high', 'high'])
+  })
+  it('differential: low to .025, medium to .046, high above', () => {
+    expect([0.01, 0.025, 0.026, 0.046, 0.047, 0.06].map(diff)).toEqual(['low', 'low', 'medium', 'medium', 'high', 'high'])
+  })
+  it('core: high differential is strong, and a high RG takes it down a step', () => {
+    const core = (r: number, d: number) => categorize(ball('Ball', 'Solid', '2000', r, d))!.core
+    expect([core(2.47, 0.055), core(2.47, 0.035), core(2.5, 0.02)]).toEqual(['strong', 'medium', 'weak'])
+    expect([core(2.58, 0.05), core(2.6, 0.03), core(2.61, 0.02)]).toEqual(['medium', 'weak', 'weak'])
+  })
+  it('cover: the type first, then the surface on the actual ball', () => {
+    expect([cover('Solid', '3000'), cover('Hybrid', '4000'), cover('Pearl', '4000')]).toEqual(['strong', 'medium', 'weak'])
+    expect([cover('Solid', '500 Polished'), cover('Hybrid', '1500'), cover('Pearl', '2000'), cover('Pearl', 'Power Edge')]).toEqual(['medium', 'strong', 'medium', 'weak'])
+  })
+  it('sorts a real bag', () => {
+    const kinds = bag.map((b) => { const c = categorize(b)!; return `${b.spec!.name}: ${c.cover}/${c.core}` })
+    expect(kinds).toEqual([
+      'Concept: medium/weak', 'Bionic: medium/strong', 'Alert: strong/medium', 'Pitch Black 78: weak/weak', 'Phaze II: strong/strong',
+      'Ion Pro Solid: strong/medium', 'Ion Pro Pearl: medium/medium', 'Ion Max Pearl: medium/strong', 'Ion Max: strong/strong', 'Phaze II Pearl: medium/strong',
+    ])
+  })
+  it('gives up without a cover type, an RG or a differential, rather than guess', () => {
+    expect(categorize(ball('Bionic', undefined, '4000', 2.47, 0.05))).toBeNull()
+    expect(categorize(ball('Bionic', 'Hybrid', '4000', undefined, 0.05))).toBeNull()
+    expect(categorize(ball('Bionic', 'Hybrid', '4000', 2.47, undefined))).toBeNull()
+  })
+})
+
+describe('the layout', () => {
+  const drilled = (b: BagBall, layout: Ball['layout']): BagBall => ({ ...b, ball: { ...b.ball, layout } })
+  const mild = drilled(phaze, { system: '2ls', pinToPap: 5.5, psaToPap: 5, pinBuffer: 2 })
+  const strong = drilled(alert, { system: '2ls', pinToPap: 3.5, psaToPap: 4, pinBuffer: 6.5 })
+
+  it('a far-from-benchmark layout moves the core a step', () => {
+    expect([categorize(phaze)!.core, categorize(mild)!.core]).toEqual(['strong', 'medium'])
+    expect([categorize(alert)!.core, categorize(strong)!.core]).toEqual(['medium', 'strong'])
+  })
+  it('a small one only settles which of two alike balls hooks more', () => {
+    const a = drilled(alert, { system: '2ls', pinToPap: 5, psaToPap: 4, pinBuffer: 3 })
+    const b = drilled(alert, { system: '2ls', pinToPap: 5, psaToPap: 4, pinBuffer: 4 })
+    expect(categorize(a)!.core).toBe(categorize(b)!.core)
+    expect(categorize(b)!.coreValue).toBeGreaterThan(categorize(a)!.coreValue)
+  })
+})
+
+describe('patternPlay', () => {
+  it('names the pattern in plain words', () => {
+    expect(patternPlay(roundThree, 'left')).toMatchObject({ length: 'long', volume: 'medium', shape: 'flat' })
+    expect(patternPlay(sheet(35, 10), 'left')).toMatchObject({ length: 'short', volume: 'light', shape: 'flat' })
+    expect(patternPlay(sheet(40, 2, 19), 'left')).toMatchObject({ length: 'medium', volume: 'medium', shape: 'forgiving' })
+  })
+})
+
+describe('what starts, by the published charts', () => {
+  it('short oil: urethane', () => {
+    expect(coverOf(pick(sheet(34, 8, 6)).start!.bag)).toBe('urethane')
+  })
+  it('medium oil, medium volume: a benchmark, medium on both counts', () => {
+    expect(categorize(pick(sheet(40, 2, 19)).start!.bag)).toMatchObject({ cover: 'medium', core: 'medium' })
+  })
+  it('long and heavy: strong cover, strong asymmetrical core', () => {
+    const b = pick(sheet(45, 8, 17)).start!.bag
+    expect(categorize(b)).toMatchObject({ cover: 'strong', core: 'strong', asymmetrical: true })
+  })
+  it('long and flat: a strong cover that is not a pearl', () => {
+    const b = pick(roundThree).start!.bag
+    expect(coverOf(b)).toBe('solid')
+    expect(categorize(b)!.core).not.toBe('weak')
+  })
+  it('more hand and less speed never asks for a stronger core', () => {
+    const rank = { weak: 1, medium: 2, strong: 3 }
+    const core = (bowler: object) => rank[categorize(pick(roundThree, 5, bowler).start!.bag)!.core]
+    expect(core({ revRate: 'high', ballSpeed: 'low' })).toBeLessThanOrEqual(core({ revRate: 'low', ballSpeed: 'high' }))
+  })
+})
+
+describe('filling the slots', () => {
+  it('five slots, five different kinds of ball', () => {
+    const kinds = taken(pick(roundThree)).map((p) => { const c = categorize(p.bag)!; return `${c.cover}/${c.core}` })
+    expect(new Set(kinds).size).toBe(5)
+  })
+  it('takes exactly that many, and never more than there are', () => {
+    for (let slots = 1; slots <= bag.length; slots++) {
+      expect(taken(pick(roundThree, slots))).toHaveLength(slots)
+      expect(pick(roundThree, slots).rest).toHaveLength(bag.length - slots)
+    }
+    expect(taken(pick(roundThree, 20))).toHaveLength(bag.length)
+  })
+  it('one more slot adds a ball without swapping any out', () => {
+    for (let slots = 1; slots < bag.length; slots++) {
+      expect(names(taken(pick(roundThree, slots + 1)))).toEqual(expect.arrayContaining(names(taken(pick(roundThree, slots)))))
+    }
+  })
+  it('with three, one step down and one step up', () => {
+    const p = pick(roundThree, 3, { revRate: 'high', ballSpeed: 'low' })
+    expect([p.weaker.length, p.stronger.length]).toEqual([1, 1])
+  })
+  it('urethane goes in last on long oil', () => {
+    expect(names(pick(roundThree, bag.length - 1).rest)).toEqual(['Pitch Black 78'])
+  })
+  it('a ball missing a spec is set aside', () => {
+    const mystery = ball('Mystery', undefined, '2000')
+    expect(pickBalls(roundThree, 'left', {}, [...bag, mystery]).unknown).toEqual([mystery])
+  })
+  it('an empty bag has nothing to start with', () => {
+    expect(pickBalls(roundThree, 'left', {}, [])).toEqual({ start: null, weaker: [], stronger: [], extra: [], rest: [], unknown: [] })
+  })
+})

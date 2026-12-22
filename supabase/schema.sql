@@ -19,11 +19,16 @@ create table if not exists public.profiles (
   ball_weight integer,
   hand text,
   style text,
+  rev_rate text,
+  ball_speed text,
   updated_at timestamptz not null,
   deleted_at timestamptz,
   synced_at timestamptz not null default clock_timestamp(),
   primary key (user_id, id)
 );
+-- Added later, for projects whose profiles table already existed.
+alter table public.profiles add column if not exists rev_rate text;
+alter table public.profiles add column if not exists ball_speed text;
 
 create table if not exists public.ball_specs (
   user_id uuid not null default auth.uid() references auth.users (id) on delete cascade,

@@ -49,7 +49,7 @@ describe('round trip: device to server and back', () => {
   it('a pattern, a season close and the profile survive', () => {
     const pattern: Pattern = { id: 'p1', kind: 'sport', name: 'Shark', length: 44, ratio: 3.2, oil: roundThree }
     const close: SeasonClose = { id: 'c1', leagueKey: 'brunswick', closedAt: '2026-11-16T05:00:00.000Z' }
-    const profile = { id: PROFILE_ID, papOver: 4.5, papUp: 0.625, hand: 'left', style: 'two-handed' }
+    const profile = { id: PROFILE_ID, papOver: 4.5, papUp: 0.625, hand: 'left', style: 'two-handed', revRate: 'high', ballSpeed: 'low' }
     expect(roundTrip('patterns', pattern as never)).toEqual(pattern)
     expect(roundTrip('season_closes', close as never)).toEqual(close)
     expect(roundTrip('profiles', profile)).toEqual(profile)

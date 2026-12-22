@@ -21,6 +21,7 @@
   --color-lane: #dcc08c;          /* bare maple boards on the lane map */
   --color-on-lane: #3a2a10;       /* arrows and board lines on the lane */
   --color-oil: #0f55d6;           /* oil on the lane map */
+  --color-path: #c8321f;          /* the ball's path on the lane map */
   --color-win: #4fc98d;           /* a completed side-pot line */
   --color-on-win: #06241a;        /* text on a completed square */
 
