@@ -1,9 +1,11 @@
 import { useMemo, useState, type FormEvent } from 'react'
 import { useGameStore } from '../store/gameStore'
-import type { SessionType } from '../types'
+import type { Session, SessionType } from '../types'
 import { validateSessionDraft, type SessionDraft, type SessionErrors } from '../sessions/validateSession'
 import { savedLeagueNames } from '../sessions/savedLeagues'
+import { resumePoint, resumableSession } from '../sessions/resume'
 import { inputClass, inputErrorClass, primaryButton, toggleClass } from './styles'
+import { Card } from './ui'
 
 // The name field is labelled after the tab that is selected.
 const TYPES: { value: SessionType; label: string; nameLabel: string; placeholder: string }[] = [
@@ -21,6 +23,9 @@ export function SessionSetup() {
   const startGame = useGameStore((s) => s.startGame)
   const sessions = useGameStore((s) => s.sessions)
   const leagues = useMemo(() => savedLeagueNames(sessions), [sessions])
+  const resumeSession = useGameStore((s) => s.resumeSession)
+  // A night that can be picked back up (entry is lost on sign-out, since it isn't synced)
+  const resumable = useMemo(() => resumableSession(sessions, new Date()), [sessions])
 
   // League tab starts on the league bowled most recently, so league night is one tap.
   const [draft, setDraft] = useState<SessionDraft>(() => ({ type: 'league', eventName: leagues[0] ?? '', patternId: '' }))
@@ -59,6 +64,8 @@ export function SessionSetup() {
 
   return (
     <form onSubmit={handleSubmit} className="mx-auto w-full max-w-md space-y-4">
+      {resumable && <ContinueCard session={resumable} onContinue={() => resumeSession(resumable.id)} />}
+
       <h2 className="text-lg font-semibold">New session</h2>
 
       <div className="flex gap-2">
@@ -140,5 +147,30 @@ export function SessionSetup() {
         Start session
       </button>
     </form>
+  )
+}
+
+// Offered above New session when the newest night was left partway or bowled today.
+function ContinueCard({ session, onContinue }: { session: Session; onContinue: () => void }) {
+  const point = resumePoint(session)
+  const where = point
+    ? `Game ${point.gameIndex + 1}, frame ${point.frameIndex + 1}`
+    : `Game ${session.games.length + 1}`
+  const date = new Date(session.date)
+  const day = date.toDateString() === new Date().toDateString()
+    ? 'Today'
+    : date.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })
+  const name = session.eventName || TYPES.find((t) => t.value === session.type)!.label
+
+  return (
+    <Card className="flex items-center justify-between gap-3 p-4">
+      <div className="min-w-0">
+        <p className="truncate font-medium">{name}</p>
+        <p className="text-sm text-muted">{day} · {where}</p>
+      </div>
+      <button type="button" onClick={onContinue} className={`${primaryButton} shrink-0`}>
+        Continue
+      </button>
+    </Card>
   )
 }

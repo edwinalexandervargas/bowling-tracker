@@ -7,8 +7,7 @@ export function isGameComplete(game: Game): boolean {
 }
 
 // A night left behind partway: a game that was never finished, or no games at all.
-// Entry can't be resumed once the night is no longer the live one, so the screen
-// offers to delete it.
+// Night detail offers to continue it (resumeSession) or delete it.
 export function isUnfinishedNight(session: Session): boolean {
   return session.games.length === 0 || session.games.some((g) => !isGameComplete(g))
 }

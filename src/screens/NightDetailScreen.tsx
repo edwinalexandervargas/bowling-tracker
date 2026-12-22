@@ -8,7 +8,7 @@ import { gameScore, pct, fmtPct, shotStats } from '../stats/stats'
 import { count } from '../format'
 import { isUnfinishedNight } from '../sessions/unfinished'
 import { DeleteNightConfirm } from '../components/DeleteNightConfirm'
-import { quietDangerButton } from '../components/styles'
+import { primaryButton, quietDangerButton } from '../components/styles'
 
 const TYPE_LABEL = { league: 'League', tournament: 'Tournament', practice: 'Practice' } as const
 const BACK = { to: '/nights', label: 'Nights' }
@@ -19,6 +19,7 @@ export function NightDetailScreen() {
   const session = useGameStore((s) => s.sessions.find((x) => x.id === sessionId))
   const patterns = useGameStore((s) => s.patterns)
   const liveSessionId = useGameStore((s) => s.activeEntry?.sessionId)
+  const resumeSession = useGameStore((s) => s.resumeSession)
   const navigate = useNavigate()
   const [confirmingDelete, setConfirmingDelete] = useState(false)
 
@@ -47,7 +48,7 @@ export function NightDetailScreen() {
 
       {session.games.length === 0 && <Card className="p-6 text-muted">No games bowled.</Card>}
 
-      {/* A night left partway can't be picked up again (it isn't the live one), so offer to delete it.
+      {/* A night left partway (not the live one): continue it or delete it.
           The live night has its own Delete night on the Score tab. */}
       {session.id !== liveSessionId && isUnfinishedNight(session) && (
         <Card className="flex flex-col gap-3 p-4">
@@ -56,7 +57,7 @@ export function NightDetailScreen() {
             <p className="text-sm text-muted">
               {session.games.length === 0
                 ? 'No games were bowled on this night.'
-                : "A game on this night was never finished, and it can't be continued."}
+                : 'A game on this night was never finished. Pick it up where you left off, or delete the night.'}
             </p>
           </div>
           {confirmingDelete ? (
@@ -66,9 +67,21 @@ export function NightDetailScreen() {
               onDeleted={() => navigate('/nights', { replace: true })}
             />
           ) : (
-            <button type="button" onClick={() => setConfirmingDelete(true)} className={`${quietDangerButton} self-start`}>
-              Delete night
-            </button>
+            <div className="flex items-center justify-between gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  resumeSession(session.id)
+                  navigate('/score')
+                }}
+                className={primaryButton}
+              >
+                Continue night
+              </button>
+              <button type="button" onClick={() => setConfirmingDelete(true)} className={quietDangerButton}>
+                Delete night
+              </button>
+            </div>
           )}
         </Card>
       )}

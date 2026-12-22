@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import { persist, createJSONStorage, type StateStorage } from 'zustand/middleware'
 import { isFrameComplete } from '../scoring/frame'
 import { addFoul, addShot } from '../game/game'
+import { resumePoint } from '../sessions/resume'
 import { removeLastShot } from '../game/removeLastShot'
 import type { Ball, BallSpec, Session, Pattern, BowlerProfile, Game, SeasonClose } from '../types'
 import type { Collections } from '../sync/tables'
@@ -61,6 +62,7 @@ type AppState = {
   startSession: (session: Session) => void
   startGame: () => void
   endSession: () => void
+  resumeSession: (sessionId: string) => void
   deleteSession: (sessionId: string) => void
   resetNights: () => void
 
@@ -262,6 +264,27 @@ export const useGameStore = create<AppState>()(
       },
 
       endSession: () => set({ activeEntry: null }),
+
+      // Picks a night back up: its first unfinished game and frame, or a new game when
+      // every game is done. Which night is live isn't synced, so this is how entry comes
+      // back after signing out and in, on another device, or after ending too early.
+      resumeSession: (sessionId) => {
+        const state = get()
+        const session = state.sessions.find((s) => s.id === sessionId)
+        if (!session) return
+
+        const point = resumePoint(session)
+        if (point) {
+          set({ activeEntry: { sessionId, ...point } })
+          return
+        }
+
+        const newGame: Game = { id: crypto.randomUUID(), frames: [] }
+        set({
+          sessions: state.sessions.map((s) => (s.id === sessionId ? { ...s, games: [...s.games, newGame] } : s)),
+          activeEntry: { sessionId, gameIndex: session.games.length, frameIndex: 0 },
+        })
+      },
 
       // Removes one night and all its games. If it's the night being bowled, entry
       // ends too, so the Score tab goes back to session setup. Open to guests, like
