@@ -2,8 +2,9 @@ import { useMemo, useState } from 'react'
 import { Link } from 'react-router'
 import { useGameStore } from '../store/gameStore'
 import { summarize, nights, byLeague, byPattern, leagueKey, houseShotSessions } from '../stats/slices'
-import { gameScore, pct, fmtPct } from '../stats/stats'
+import { pct, fmtPct } from '../stats/stats'
 import { periodLabel, sessionsInPeriod, type Period } from '../stats/period'
+import { trend } from '../stats/trend'
 import { count } from '../format'
 import { TrendChart } from '../components/TrendChart'
 import { LeagueCard } from '../components/LeagueCard'
@@ -50,15 +51,8 @@ export function HomeScreen() {
     }
     return out
   }, [leagues, inPeriod, patterns])
-  // Completed game scores, oldest first, for the trend line
-  const trend = useMemo(
-    () =>
-      [...selected]
-        .sort((a, b) => a.date.localeCompare(b.date))
-        .flatMap((s) => s.games.map(gameScore))
-        .filter((x): x is number => x !== null),
-    [selected],
-  )
+  // A week shows every game; longer periods show each night's average, so the dots don't crowd
+  const trendData = useMemo(() => trend(selected, period === 'week' ? 'game' : 'night'), [selected, period])
   const recent = useMemo(() => nights(sessions).slice(0, 3), [sessions])
 
   const { score, shots } = summary
@@ -114,7 +108,7 @@ export function HomeScreen() {
               <span className="text-sm text-muted">{count(score.games, 'game')} · {periodLabel(period)}</span>
             </div>
             <div className="mt-4">
-              <TrendChart values={trend} average={score.average} />
+              <TrendChart key={`${period} ${league}`} trend={trendData} average={score.average} />
             </div>
           </section>
 

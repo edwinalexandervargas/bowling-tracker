@@ -8,7 +8,7 @@ import { TrendChart } from '../components/TrendChart'
 import { Card, Chips, Metric, SectionTitle } from '../components/ui'
 import { Icon } from '../components/Icon'
 import { primaryButton, secondaryButton, quietTextButton } from '../components/styles'
-import { gameScore } from '../stats/stats'
+import { trend } from '../stats/trend'
 import { count } from '../format'
 
 // One league: pick a season, see its stats, per-pattern averages and every night's scores.
@@ -32,7 +32,7 @@ export function LeagueScreen() {
   const patternRows = useMemo(() => (isSport ? byPattern(season.sessions, patterns) : []), [isSport, season, patterns])
   const rows = useMemo(() => nights(season.sessions), [season])
   const { score, shots } = summary
-  const trend = season.sessions.flatMap((s) => s.games.map(gameScore)).filter((x): x is number => x !== null)
+  const trendData = useMemo(() => trend(season.sessions, 'night'), [season])
   const isCurrent = season.closedAt === null
   const hasClosed = seasons.length > 1
 
@@ -64,7 +64,7 @@ export function LeagueScreen() {
               <span className="num text-7xl font-semibold text-accent">{score.average ?? '—'}</span>
               <span className="text-sm text-muted">{count(score.games, 'game')} · {count(summary.sessions, 'week')}</span>
             </div>
-            <div className="mt-4"><TrendChart values={trend} average={score.average} /></div>
+            <div className="mt-4"><TrendChart key={season.id} trend={trendData} average={score.average} /></div>
           </section>
 
           <section className="grid grid-cols-2 gap-3">

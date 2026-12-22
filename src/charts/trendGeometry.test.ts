@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { scoreTicks, trendGeometry, TREND_H, TREND_W } from './trendGeometry'
+import { MAX_LABELS, scoreTicks, trendGeometry, TREND_H, TREND_W } from './trendGeometry'
 
 const finite = (n: number) => Number.isFinite(n)
 
@@ -41,9 +41,33 @@ describe('trendGeometry', () => {
     expect(trendGeometry([200, 210], null)!.avgY).toBeNull()
   })
 
-  it('closes the area along the bottom edge', () => {
-    const g = trendGeometry([180, 220], null)!
-    expect(g.area.endsWith(`L${TREND_W},${TREND_H} L0,${TREND_H} Z`)).toBe(true)
+  // A curve bulges past the scores between games, showing highs and lows that never happened.
+  it('joins the games with straight lines, corner to corner', () => {
+    const g = trendGeometry([180, 220, 200], null)!
+    expect(g.line).toBe('M' + g.points.map((p) => `${p.x},${p.y}`).join(' L'))
+  })
+})
+
+describe('score labels', () => {
+  const labels = (values: number[]) => trendGeometry(values, null)!.points.map((p) => p.label)
+
+  it('labels every game while there is room', () => {
+    expect(labels([178, 236, 154]).every(Boolean)).toBe(true)
+    expect(labels(Array(MAX_LABELS).fill(200)).every(Boolean)).toBe(true)
+  })
+
+  it('goes under a low point and over everything else, clear of the line', () => {
+    expect(labels([200, 150, 210, 190])).toEqual(['above', 'below', 'above', 'below'])
+  })
+
+  it('with too many games, labels only the best and the worst', () => {
+    const values = Array(MAX_LABELS + 1).fill(200)
+    values[2] = 258
+    values[7] = 141
+    const out = labels(values)
+    expect(out[2]).toBe('above')
+    expect(out[7]).toBe('below')
+    expect(out.filter(Boolean)).toHaveLength(2)
   })
 })
 

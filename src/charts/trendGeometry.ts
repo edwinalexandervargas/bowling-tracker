@@ -1,10 +1,13 @@
 export const TREND_W = 320
 export const TREND_H = 120
-const PAD = 8
+const PAD = 16 // room for a score over the highest dot and under the lowest
+// More games than this and the scores would run into each other on a phone.
+export const MAX_LABELS = 10
 
-export type TrendPoint = { x: number; y: number; v: number }
+// label: which side of the dot its score is written on, null when there isn't room
+export type TrendPoint = { x: number; y: number; v: number; label: 'above' | 'below' | null }
 export type Tick = { v: number; y: number }
-export type TrendGeometry = { points: TrendPoint[]; ticks: Tick[]; line: string; area: string; avgY: number | null }
+export type TrendGeometry = { points: TrendPoint[]; ticks: Tick[]; line: string; avgY: number | null }
 
 const PERFECT = 300
 const STEPS = [5, 10, 20, 25, 50, 100] // all divide 300, so rounding up never passes it
@@ -23,6 +26,16 @@ export function scoreTicks(lo: number, hi: number): number[] {
   return Array.from({ length: last - first + 1 }, (_, i) => (first + i) * step)
 }
 
+function labelSide(values: number[], i: number): TrendPoint['label'] {
+  if (values.length > MAX_LABELS) {
+    if (i === values.indexOf(Math.max(...values))) return 'above'
+    return i === values.indexOf(Math.min(...values)) ? 'below' : null
+  }
+  // At a low point the line leaves upward, so the clear side is underneath.
+  const next = [values[i - 1], values[i + 1]].filter((v) => v !== undefined)
+  return next.every((v) => v > values[i]) ? 'below' : 'above'
+}
+
 // SVG geometry for the trend chart, in a TREND_W x TREND_H box.
 // Null with fewer than two games: there is no line to draw, and an empty list
 // used to crash the chart by reading pts[0].x.
@@ -37,20 +50,13 @@ export function trendGeometry(values: number[], average: number | null): TrendGe
   const range = ticks[ticks.length - 1] - bottom
   const x = (i: number) => (i / (values.length - 1)) * TREND_W
   const y = (v: number) => PAD + (1 - (v - bottom) / range) * (TREND_H - PAD * 2)
-  const pts = values.map((v, i) => ({ x: x(i), y: y(v), v }))
-
-  // Catmull-Rom → cubic Bézier for a smooth curve through every point
-  let d = `M${pts[0].x},${pts[0].y}`
-  for (let i = 0; i < pts.length - 1; i++) {
-    const p0 = pts[i - 1] ?? pts[i], p1 = pts[i], p2 = pts[i + 1], p3 = pts[i + 2] ?? p2
-    d += ` C${p1.x + (p2.x - p0.x) / 6},${p1.y + (p2.y - p0.y) / 6} ${p2.x - (p3.x - p1.x) / 6},${p2.y - (p3.y - p1.y) / 6} ${p2.x},${p2.y}`
-  }
+  const pts = values.map((v, i) => ({ x: x(i), y: y(v), v, label: labelSide(values, i) }))
 
   return {
     points: pts,
     ticks: ticks.map((v) => ({ v, y: y(v) })),
-    line: d,
-    area: `${d} L${pts[pts.length - 1].x},${TREND_H} L${pts[0].x},${TREND_H} Z`,
+    // Straight from game to game: a curve would bulge past the real scores
+    line: 'M' + pts.map((p) => `${p.x},${p.y}`).join(' L'),
     avgY: average === null ? null : y(average),
   }
 }
