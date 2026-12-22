@@ -51,13 +51,14 @@ export function SessionSetup() {
       return
     }
     // The validator returns setup fields only; id/date/games are filled here.
+    const id = crypto.randomUUID()
     startSession({
       ...result.value,
-      id: crypto.randomUUID(),
+      id,
       date: new Date().toISOString(),
       games: [],
     })
-    startGame()
+    startGame(id)
   }
 
   const selected = TYPES.find((t) => t.value === draft.type)!

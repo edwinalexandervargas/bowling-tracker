@@ -60,7 +60,7 @@ type AppState = {
 
   // Session flow
   startSession: (session: Session) => void
-  startGame: () => void
+  startGame: (sessionId: string) => void
   endSession: () => void
   resumeSession: (sessionId: string) => void
   deleteSession: (sessionId: string) => void
@@ -244,9 +244,11 @@ export const useGameStore = create<AppState>()(
           sessions: [...state.sessions, session],
         })),
 
-      startGame: () => {
+      // Adds a game to the night it is given. Never guess the night from its place in
+      // the list: a continued night, or one that arrived by sync, can be anywhere in it.
+      startGame: (sessionId) => {
         const state = get()
-        const session = state.sessions[state.sessions.length - 1]
+        const session = state.sessions.find((s) => s.id === sessionId)
         if (!session) return
 
         const newGame: Game = { id: crypto.randomUUID(), frames: [] }
@@ -279,11 +281,7 @@ export const useGameStore = create<AppState>()(
           return
         }
 
-        const newGame: Game = { id: crypto.randomUUID(), frames: [] }
-        set({
-          sessions: state.sessions.map((s) => (s.id === sessionId ? { ...s, games: [...s.games, newGame] } : s)),
-          activeEntry: { sessionId, gameIndex: session.games.length, frameIndex: 0 },
-        })
+        state.startGame(sessionId)
       },
 
       // Removes one night and all its games. If it's the night being bowled, entry
@@ -339,8 +337,8 @@ export const useGameStore = create<AppState>()(
         })),
 
       nextGame: () => {
-        if (!get().activeEntry) return
-        get().startGame()
+        const { activeEntry, startGame } = get()
+        if (activeEntry) startGame(activeEntry.sessionId)
       },
     }),
     {

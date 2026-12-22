@@ -47,7 +47,7 @@ type Store = Awaited<ReturnType<typeof openApp>>['useGameStore']
 export function startNight(useGameStore: Store, id = 'guest-night') {
   const { startSession, startGame } = useGameStore.getState()
   startSession({ id, date: '2026-11-18T03:00:00.000Z', type: 'league', eventName: 'Try-out night', games: [] })
-  startGame()
+  startGame(id)
 }
 
 // 12 strikes.
