@@ -21,6 +21,7 @@ import { ArsenalScreen } from './screens/ArsenalScreen'
 import { AddBallScreen, EditBallScreen } from './screens/AddBallScreen'
 import { ProfileScreen } from './screens/ProfileScreen'
 import { PatternsScreen } from './screens/PatternsScreen'
+import { PatternLaneScreen } from './screens/PatternLaneScreen'
 import { HomeScreen } from './screens/HomeScreen'
 import { LeagueScreen } from './screens/LeagueScreen'
 import { StatsScreen } from './screens/StatsScreen'
@@ -104,6 +105,7 @@ const router = createBrowserRouter([
               { path: '/arsenal/new', element: <AddBallScreen /> },
               { path: '/arsenal/:ballId', element: <EditBallScreen /> },
               { path: '/patterns', element: <PatternsScreen /> },
+              { path: '/patterns/:patternId/lane', element: <PatternLaneScreen /> },
               { path: '/profile', element: <ProfileScreen /> },
             ],
           },

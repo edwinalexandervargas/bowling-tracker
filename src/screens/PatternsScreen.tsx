@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import { Link } from 'react-router'
 import { useGameStore } from '../store/gameStore'
 import { blockedForGuest } from '../guest/guestStore'
 import {
@@ -11,7 +12,7 @@ import {
 import type { Pattern } from '../types'
 import { Page, Card } from '../components/ui'
 import { Icon } from '../components/Icon'
-import { dangerButton, inputClass, inputErrorClass, primaryButton, secondaryButton, toggleClass } from '../components/styles'
+import { dangerButton, inputClass, inputErrorClass, primaryButton, secondaryButton, textButton, toggleClass } from '../components/styles'
 
 const EMPTY: PatternDraft = { kind: 'sport', name: '', length: '', ratio: '', volume: '', notes: '' }
 
@@ -68,7 +69,7 @@ export function PatternsScreen() {
     if (!result.ok) return setErrors(result.errors)
     if (blockedForGuest()) return // the form stays filled in behind the prompt
 
-    if (editing) updatePattern({ id: editing.id, ...result.value })
+    if (editing) updatePattern({ id: editing.id, ...result.value, ...(editing.oil && { oil: editing.oil }) }) // the lane is edited on its own screen
     else addPattern({ id: crypto.randomUUID(), ...result.value })
     startAdding()
   }
@@ -160,15 +161,16 @@ export function PatternsScreen() {
       ) : (
         <ul className="space-y-2">
           {patterns.map((p) => (
-            <li key={p.id}>
-              {/* The whole card is the button. The one being edited is outlined. */}
+            <li
+              key={p.id}
+              className={`rounded-xl bg-surface ${p.id === editing?.id ? 'ring-2 ring-accent' : 'ring-1 ring-line'}`}
+            >
+              {/* Tap the pattern to edit its numbers; the lane has its own link below. The one being edited is outlined. */}
               <button
                 type="button"
                 onClick={() => startEditing(p)}
                 aria-current={p.id === editing?.id ? 'true' : undefined}
-                className={`flex w-full items-center gap-3 rounded-xl bg-surface p-4 text-left transition active:bg-raised ${
-                  p.id === editing?.id ? 'ring-2 ring-accent' : 'ring-1 ring-line'
-                }`}
+                className="flex w-full items-center gap-3 rounded-t-xl p-4 pb-2 text-left transition active:bg-raised"
               >
                 <span className="min-w-0 flex-1">
                   <span className="block font-medium">
@@ -191,6 +193,9 @@ export function PatternsScreen() {
                   <Icon name="back" className="h-4 w-4 rotate-180" />
                 </span>
               </button>
+              <Link to={`/patterns/${p.id}/lane`} aria-label={`${p.oil ? 'See' : 'Draw'} the lane for ${p.name}`} className={`${textButton} mb-1 ml-2`}>
+                {p.oil ? 'See the lane' : 'Draw the lane'}
+              </Link>
             </li>
           ))}
         </ul>

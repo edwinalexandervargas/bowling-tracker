@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest'
+import { roundThree } from '../oil/fixtures'
 import type { Ball, BallSpec, Pattern, SeasonClose, Session } from '../types'
 import { toRow, fromRow } from './mappers'
 import { PROFILE_ID, type LocalRecord, type Table } from './tables'
@@ -46,7 +47,7 @@ describe('round trip: device to server and back', () => {
   })
 
   it('a pattern, a season close and the profile survive', () => {
-    const pattern: Pattern = { id: 'p1', kind: 'sport', name: 'Shark', length: 44, ratio: 3.2 }
+    const pattern: Pattern = { id: 'p1', kind: 'sport', name: 'Shark', length: 44, ratio: 3.2, oil: roundThree }
     const close: SeasonClose = { id: 'c1', leagueKey: 'brunswick', closedAt: '2026-11-16T05:00:00.000Z' }
     const profile = { id: PROFILE_ID, papOver: 4.5, papUp: 0.625, hand: 'left', style: 'two-handed' }
     expect(roundTrip('patterns', pattern as never)).toEqual(pattern)

@@ -24,7 +24,7 @@ const FIELDS: Record<Table, Field[]> = {
     ['massBiasDiff', 'mass_bias_diff'], ['coverstock', 'coverstock'], ['core', 'core'],
   ],
   balls: [['specId', 'spec_id'], ['nickname', 'nickname'], ['weight', 'weight'], ['layout', 'layout'], ['surface', 'surface']],
-  patterns: [['name', 'name'], ['kind', 'kind'], ['length', 'length'], ['ratio', 'ratio'], ['volume', 'volume'], ['notes', 'notes']],
+  patterns: [['name', 'name'], ['kind', 'kind'], ['length', 'length'], ['ratio', 'ratio'], ['volume', 'volume'], ['notes', 'notes'], ['oil', 'oil']],
   sessions: [['date', 'date', 'time'], ['type', 'type'], ['eventName', 'event_name'], ['patternId', 'pattern_id'], ['games', 'games']],
   season_closes: [['leagueKey', 'league_key'], ['closedAt', 'closed_at', 'time']],
 }

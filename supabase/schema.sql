@@ -64,11 +64,14 @@ create table if not exists public.patterns (
   ratio double precision,
   volume double precision,
   notes text,
+  oil jsonb,
   updated_at timestamptz not null,
   deleted_at timestamptz,
   synced_at timestamptz not null default clock_timestamp(),
   primary key (user_id, id)
 );
+-- Added later, for projects whose patterns table already existed.
+alter table public.patterns add column if not exists oil jsonb;
 
 create table if not exists public.sessions (
   user_id uuid not null default auth.uid() references auth.users (id) on delete cascade,

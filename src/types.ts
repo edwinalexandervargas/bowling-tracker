@@ -79,6 +79,22 @@ export type Session =
       games: Game[]
     }
 
+// One line of a pattern sheet's load table: the machine laying oil (or just buffing,
+// when loads is 0) across some boards while it travels.
+export type OilLoad = {
+  left: number           // first board, 1-39 counted from the left ("2L" is 2)
+  right: number          // last board, 1-39 counted from the left ("2R" is 38)
+  loads: number          // times across
+  from: number           // feet from the foul line, in the order printed:
+  to: number             // a reverse pass runs from far to near
+}
+
+export type OilSheet = {
+  perBoard: number       // microliters each load leaves on one board, usually 50
+  forward: OilLoad[]
+  reverse: OilLoad[]
+}
+
 // House shot: just a name (e.g. "Pinz house"), numbers optional if known.
 // Sport/named pattern: length required.
 export type Pattern = {
@@ -87,6 +103,7 @@ export type Pattern = {
   ratio?: number         // the "3.2" in 3.2:1
   volume?: number        // total oil in mL, e.g. 24.5
   notes?: string         // free text
+  oil?: OilSheet         // the machine's load table, enough to draw the lane
 } & (
   | { kind: 'house'; length?: number }   // feet, optional
   | { kind: 'sport'; length: number }    // feet, required
