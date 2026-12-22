@@ -8,6 +8,8 @@ import { startGuestBridge } from './guest/guestBridge'
 import { GuestBanner } from './components/GuestBanner'
 import { GuestPrompt } from './components/GuestPrompt'
 import { LoginScreen } from './screens/LoginScreen'
+import { ForgotPasswordScreen } from './screens/ForgotPasswordScreen'
+import { ResetPasswordScreen } from './screens/ResetPasswordScreen'
 import { AppError } from './components/AppError'
 import { RouteError } from './components/RouteError'
 import { CheckingSignIn } from './components/CheckingSignIn'
@@ -45,9 +47,15 @@ function AppShell() {
 function RequireAuth() {
   const session = useAuthStore((s) => s.session)
   const loading = useAuthStore((s) => s.loading)
+  const recovery = useAuthStore((s) => s.recovery)
   const guest = useGuestStore((s) => s.active)
   const location = useLocation()
 
+  // A reset link signs the person in, so without this they'd land in the app and never
+  // be asked for a new password. Wait for the check: moving on would drop the link from
+  // the URL before Supabase has read it.
+  if (recovery === 'checking') return <CheckingSignIn />
+  if (recovery === 'ready' && session) return <Navigate to="/reset-password" replace />
   // A guest has no account to check, so they never wait on the check.
   if (guest) return <Outlet />
   // Still reading the saved sign-in: don't flash the Sign in screen or throw
@@ -102,6 +110,8 @@ const router = createBrowserRouter([
         ],
       },
       { path: '/login', element: <LoginScreen /> },
+      { path: '/forgot-password', element: <ForgotPasswordScreen /> },
+      { path: '/reset-password', element: <ResetPasswordScreen /> },
     ],
   },
 ])

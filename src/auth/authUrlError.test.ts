@@ -10,7 +10,7 @@ describe('authUrlError', () => {
   it('explains a link that was already used, which is what a mail scanner leaves behind', () => {
     const hash = '#error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid+or+has+expired'
     expect(authUrlError('', hash)).toBe(
-      'That email link has already been used or has expired. Some mail providers open links to scan them, which uses the link up. Sign up again to get a new one.'
+      'That email link has already been used or has expired. Some mail providers open links to scan them, which uses the link up. To get a new one, sign up again, or tap Forgot password if you were resetting it.'
     )
   })
 

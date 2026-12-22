@@ -3,9 +3,9 @@ import { Link, Navigate, useLocation, useNavigate } from 'react-router'
 import { useAuthStore } from '../auth/authStore'
 import { validateCredentials, type CredentialErrors } from '../auth/validateCredentials'
 import { supabaseConfigured, supabaseProblem } from '../lib/supabaseConfig'
-import { Card, KingpinMark, Segmented } from '../components/ui'
-import { Icon } from '../components/Icon'
-import { inputClass, primaryButton, secondaryButton } from '../components/styles'
+import { Card, Segmented } from '../components/ui'
+import { AuthPage } from '../components/AuthPage'
+import { inputClass, primaryButton, secondaryButton, textButton } from '../components/styles'
 import { useGuestStore } from '../guest/guestStore'
 import { enterGuest, guestNightsToKeep, saveCarry, clearCarry } from '../guest/guest'
 import { useGameStore } from '../store/gameStore'
@@ -58,82 +58,69 @@ export function LoginScreen() {
   const from = sentFrom?.startsWith('/') && sentFrom !== '/login' ? sentFrom : '/'
   if (session) return <Navigate to={from} replace />
 
-  // This screen stands on its own: no sidebar, no tab bar, so it needs its
-  // own page padding and a way back into the app, which works signed out.
+  // A guest can go back to the demo. Otherwise only a build without Supabase keys
+  // can use the app signed out.
+  const back = guest
+    ? { to: '/', label: 'Back to the demo' }
+    : supabaseConfigured ? undefined : { to: '/', label: 'Back to the app' }
+
   return (
-    <div className="flex min-h-dvh flex-col px-4 pt-[max(1rem,env(safe-area-inset-top))] pr-[max(1rem,env(safe-area-inset-right))] pb-[max(1rem,env(safe-area-inset-bottom))] pl-[max(1rem,env(safe-area-inset-left))]">
-      {guest && (
-        <Link to="/" className="-ml-2 inline-flex min-h-tap w-fit items-center gap-1 px-2 text-sm font-medium text-accent">
-          <Icon name="back" className="h-4 w-4" />
-          Back to the demo
-        </Link>
+    <AuthPage
+      title={mode === 'signin' ? 'Sign in' : 'Create an account'}
+      back={back}
+      intro={supabaseConfigured
+        ? 'Scores are saved on this device and backed up to your account, so they are there on every device you sign in on.'
+        : 'Optional. Scores are always saved on this device. Signing in also backs them up and keeps your devices in step.'}
+    >
+      {(supabaseProblem ?? problem) && (
+        <Card className="p-4 text-sm text-accent">
+          <p role="alert">{supabaseProblem ?? problem}</p>
+        </Card>
       )}
-      {/* Only a build without Supabase keys can use the app signed out. */}
-      {!supabaseConfigured && !guest && (
-        <Link to="/" className="-ml-2 inline-flex min-h-tap w-fit items-center gap-1 px-2 text-sm font-medium text-accent">
-          <Icon name="back" className="h-4 w-4" />
-          Back to the app
-        </Link>
-      )}
-      <div className="mx-auto my-auto w-full max-w-md space-y-6 py-6">
-        <div className="text-center">
-          <KingpinMark ring className="mx-auto h-16 w-[4.5rem] text-ink" />
-          <p className="display mt-3 text-xs tracking-[0.2em] text-accent uppercase">Kingpin</p>
-          <h1 className="display mt-2 text-2xl">{mode === 'signin' ? 'Sign in' : 'Create an account'}</h1>
-          <p className="mt-1 text-sm text-muted">
-            {supabaseConfigured
-              ? 'Scores are saved on this device and backed up to your account, so they are there on every device you sign in on.'
-              : 'Optional. Scores are always saved on this device. Signing in also backs them up and keeps your devices in step.'}
-          </p>
-        </div>
 
-        {(supabaseProblem ?? problem) && (
-          <Card className="p-4 text-sm text-accent">
-            <p role="alert">{supabaseProblem ?? problem}</p>
-          </Card>
+      <Segmented label="Mode" value={mode} onChange={(m) => { setMode(m); setMessage(null); setErrors({}) }}
+        options={[{ key: 'signin', label: 'Sign in' }, { key: 'signup', label: 'Sign up' }]} />
+
+      <form onSubmit={onSubmit} noValidate className="space-y-4">
+        <label className="block">
+          <span className="text-sm text-muted">Email</span>
+          <input type="email" autoComplete="email" inputMode="email" value={email}
+            onChange={(e) => setEmail(e.target.value)} aria-invalid={!!errors.email} className={inputClass} />
+          {errors.email && <span className="text-xs text-danger">{errors.email}</span>}
+        </label>
+        <label className="block">
+          <span className="text-sm text-muted">Password</span>
+          <input type="password" autoComplete={mode === 'signin' ? 'current-password' : 'new-password'} value={password}
+            onChange={(e) => setPassword(e.target.value)} aria-invalid={!!errors.password} className={inputClass} />
+          {errors.password && <span className="text-xs text-danger">{errors.password}</span>}
+        </label>
+        {mode === 'signin' && supabaseConfigured && (
+          <Link to="/forgot-password" state={{ email }} className={`${textButton} -mt-2 -ml-2`}>Forgot password?</Link>
         )}
 
-        <Segmented label="Mode" value={mode} onChange={(m) => { setMode(m); setMessage(null); setErrors({}) }}
-          options={[{ key: 'signin', label: 'Sign in' }, { key: 'signup', label: 'Sign up' }]} />
-
-        <form onSubmit={onSubmit} noValidate className="space-y-4">
-          <label className="block">
-            <span className="text-sm text-muted">Email</span>
-            <input type="email" autoComplete="email" inputMode="email" value={email}
-              onChange={(e) => setEmail(e.target.value)} aria-invalid={!!errors.email} className={inputClass} />
-            {errors.email && <span className="text-xs text-danger">{errors.email}</span>}
+        {keepable.length > 0 && (
+          <label className="flex min-h-tap items-center gap-3 text-sm">
+            <input type="checkbox" checked={keep} onChange={(e) => setKeep(e.target.checked)} className="h-5 w-5 accent-accent" />
+            <span>Keep the {count(keepable.length, 'night')} you bowled as a guest</span>
           </label>
-          <label className="block">
-            <span className="text-sm text-muted">Password</span>
-            <input type="password" autoComplete={mode === 'signin' ? 'current-password' : 'new-password'} value={password}
-              onChange={(e) => setPassword(e.target.value)} aria-invalid={!!errors.password} className={inputClass} />
-            {errors.password && <span className="text-xs text-danger">{errors.password}</span>}
-          </label>
+        )}
 
-          {keepable.length > 0 && (
-            <label className="flex min-h-tap items-center gap-3 text-sm">
-              <input type="checkbox" checked={keep} onChange={(e) => setKeep(e.target.checked)} className="h-5 w-5 accent-accent" />
-              <span>Keep the {count(keepable.length, 'night')} you bowled as a guest</span>
-            </label>
-          )}
+        {message && <p role="status" className="rounded-lg bg-raised p-3 text-sm ring-1 ring-line">{message}</p>}
 
-          {message && <p role="status" className="rounded-lg bg-raised p-3 text-sm ring-1 ring-line">{message}</p>}
+        <button type="submit" disabled={busy || !supabaseConfigured} className={`${primaryButton} w-full`}>
+          {busy ? 'Working…' : mode === 'signin' ? 'Sign in' : 'Create account'}
+        </button>
+      </form>
 
-          <button type="submit" disabled={busy || !supabaseConfigured} className={`${primaryButton} w-full`}>
-            {busy ? 'Working…' : mode === 'signin' ? 'Sign in' : 'Create account'}
+      {/* Try it with no account: everything works for the visit, nothing is saved. */}
+      {supabaseConfigured && !guest && (
+        <div className="space-y-2 border-t border-line pt-6 text-center">
+          <button type="button" onClick={() => { enterGuest(); navigate('/') }} className={`${secondaryButton} w-full`}>
+            Try as guest
           </button>
-        </form>
-
-        {/* Try it with no account: everything works for the visit, nothing is saved. */}
-        {supabaseConfigured && !guest && (
-          <div className="space-y-2 border-t border-line pt-6 text-center">
-            <button type="button" onClick={() => { enterGuest(); navigate('/') }} className={`${secondaryButton} w-full`}>
-              Try as guest
-            </button>
-            <p className="text-xs text-muted">Score games and run side pots with no account. Nothing is saved.</p>
-          </div>
-        )}
-      </div>
-    </div>
+          <p className="text-xs text-muted">Score games and run side pots with no account. Nothing is saved.</p>
+        </div>
+      )}
+    </AuthPage>
   )
 }
