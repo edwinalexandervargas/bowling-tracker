@@ -3,7 +3,25 @@ export const TREND_H = 120
 const PAD = 8
 
 export type TrendPoint = { x: number; y: number; v: number }
-export type TrendGeometry = { points: TrendPoint[]; line: string; area: string; avgY: number | null }
+export type Tick = { v: number; y: number }
+export type TrendGeometry = { points: TrendPoint[]; ticks: Tick[]; line: string; area: string; avgY: number | null }
+
+const PERFECT = 300
+const STEPS = [5, 10, 20, 25, 50, 100] // all divide 300, so rounding up never passes it
+
+// Round scores for the side of the chart, lowest first: the smallest step that covers
+// every score in five labels or fewer, so close scores still spread out.
+export function scoreTicks(lo: number, hi: number): number[] {
+  const step = STEPS.find((s) => Math.ceil(hi / s) - Math.floor(lo / s) <= 4) ?? 100
+  let first = Math.floor(lo / step)
+  let last = Math.ceil(hi / step)
+  if (first === last) {
+    // Every score is the same round number: leave room around it
+    first = Math.max(0, first - 1)
+    last = Math.min(PERFECT / step, last + 1)
+  }
+  return Array.from({ length: last - first + 1 }, (_, i) => (first + i) * step)
+}
 
 // SVG geometry for the trend chart, in a TREND_W x TREND_H box.
 // Null with fewer than two games: there is no line to draw, and an empty list
@@ -13,9 +31,12 @@ export function trendGeometry(values: number[], average: number | null): TrendGe
 
   const lo = Math.min(...values, average ?? Infinity)
   const hi = Math.max(...values, average ?? -Infinity)
-  const range = hi - lo || 1 // all-equal scores would divide by zero
+  // The chart runs from the lowest label to the highest, which are never equal
+  const ticks = scoreTicks(lo, hi)
+  const bottom = ticks[0]
+  const range = ticks[ticks.length - 1] - bottom
   const x = (i: number) => (i / (values.length - 1)) * TREND_W
-  const y = (v: number) => PAD + (1 - (v - lo) / range) * (TREND_H - PAD * 2)
+  const y = (v: number) => PAD + (1 - (v - bottom) / range) * (TREND_H - PAD * 2)
   const pts = values.map((v, i) => ({ x: x(i), y: y(v), v }))
 
   // Catmull-Rom → cubic Bézier for a smooth curve through every point
@@ -27,6 +48,7 @@ export function trendGeometry(values: number[], average: number | null): TrendGe
 
   return {
     points: pts,
+    ticks: ticks.map((v) => ({ v, y: y(v) })),
     line: d,
     area: `${d} L${pts[pts.length - 1].x},${TREND_H} L${pts[0].x},${TREND_H} Z`,
     avgY: average === null ? null : y(average),
