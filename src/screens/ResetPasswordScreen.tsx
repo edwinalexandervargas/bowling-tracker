@@ -4,7 +4,8 @@ import { useAuthStore } from '../auth/authStore'
 import { validateNewPassword, MIN_PASSWORD, type NewPasswordErrors } from '../auth/validateCredentials'
 import { AuthPage } from '../components/AuthPage'
 import { CheckingSignIn } from '../components/CheckingSignIn'
-import { inputClass, primaryButton, quietTextButton } from '../components/styles'
+import { PasswordField } from '../components/PasswordField'
+import { primaryButton, quietTextButton } from '../components/styles'
 
 // Only reachable from an emailed reset link; RequireAuth sends people here.
 export function ResetPasswordScreen() {
@@ -50,18 +51,9 @@ export function ResetPasswordScreen() {
       <form onSubmit={onSubmit} noValidate className="space-y-4">
         {/* Tells a password manager which account to update. */}
         <input type="email" autoComplete="username" value={email} readOnly hidden />
-        <label className="block">
-          <span className="text-sm text-muted">New password (at least {MIN_PASSWORD} characters)</span>
-          <input type="password" autoComplete="new-password" value={password}
-            onChange={(e) => setPassword(e.target.value)} aria-invalid={!!errors.password} className={inputClass} />
-          {errors.password && <span role="alert" className="text-xs text-danger">{errors.password}</span>}
-        </label>
-        <label className="block">
-          <span className="text-sm text-muted">Type it again</span>
-          <input type="password" autoComplete="new-password" value={again}
-            onChange={(e) => setAgain(e.target.value)} aria-invalid={!!errors.again} className={inputClass} />
-          {errors.again && <span role="alert" className="text-xs text-danger">{errors.again}</span>}
-        </label>
+        <PasswordField label={`New password (at least ${MIN_PASSWORD} characters)`} value={password} onChange={setPassword}
+          error={errors.password} autoComplete="new-password" />
+        <PasswordField label="Type it again" value={again} onChange={setAgain} error={errors.again} autoComplete="new-password" />
         {problem && <p role="alert" className="rounded-lg bg-raised p-3 text-sm ring-1 ring-line">{problem}</p>}
         <button type="submit" disabled={busy} className={`${primaryButton} w-full`}>{busy ? 'Saving…' : 'Save password'}</button>
       </form>

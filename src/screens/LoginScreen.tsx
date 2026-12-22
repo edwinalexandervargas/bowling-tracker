@@ -5,6 +5,7 @@ import { validateCredentials, type CredentialErrors } from '../auth/validateCred
 import { supabaseConfigured, supabaseProblem } from '../lib/supabaseConfig'
 import { Card, Segmented } from '../components/ui'
 import { AuthPage } from '../components/AuthPage'
+import { PasswordField } from '../components/PasswordField'
 import { inputClass, primaryButton, secondaryButton, textButton } from '../components/styles'
 import { useGuestStore } from '../guest/guestStore'
 import { enterGuest, guestNightsToKeep, saveCarry, clearCarry } from '../guest/guest'
@@ -88,12 +89,9 @@ export function LoginScreen() {
             onChange={(e) => setEmail(e.target.value)} aria-invalid={!!errors.email} className={inputClass} />
           {errors.email && <span className="text-xs text-danger">{errors.email}</span>}
         </label>
-        <label className="block">
-          <span className="text-sm text-muted">Password</span>
-          <input type="password" autoComplete={mode === 'signin' ? 'current-password' : 'new-password'} value={password}
-            onChange={(e) => setPassword(e.target.value)} aria-invalid={!!errors.password} className={inputClass} />
-          {errors.password && <span className="text-xs text-danger">{errors.password}</span>}
-        </label>
+        {/* key: switching between Sign in and Sign up hides the password again */}
+        <PasswordField key={mode} label="Password" value={password} onChange={setPassword} error={errors.password}
+          autoComplete={mode === 'signin' ? 'current-password' : 'new-password'} />
         {mode === 'signin' && supabaseConfigured && (
           <Link to="/forgot-password" state={{ email }} className={`${textButton} -mt-2 -ml-2`}>Forgot password?</Link>
         )}
