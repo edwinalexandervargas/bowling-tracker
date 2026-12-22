@@ -23,3 +23,15 @@ export const supabaseProblem: string | null = !url || !key
     : null
 
 export const supabaseConfigured = supabaseProblem === null
+
+// Where the sign-in is saved on the device. This is Supabase's own default name, spelled
+// out so savedSession can read it; changing it would sign everyone out.
+export const authStorageKey = supabaseConfigured ? storageKeyFor(url!) : null
+
+function storageKeyFor(projectUrl: string): string | null {
+  try {
+    return `sb-${new URL(projectUrl).hostname.split('.')[0]}-auth-token`
+  } catch {
+    return null // not a URL: signing in will say so, but the app still opens
+  }
+}

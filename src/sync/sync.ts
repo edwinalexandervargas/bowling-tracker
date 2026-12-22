@@ -112,11 +112,13 @@ export function startSync(): () => void {
     baseline = next
   })
 
-  // Signing in or out.
-  let lastUser = userId()
+  // Signing in or out, and a renewed sign-in: after opening with no signal, uploads
+  // can't start until Supabase has a fresh token.
+  const token = () => useAuthStore.getState().session?.access_token ?? null
+  let lastToken = token()
   const stopWatchingAuth = useAuthStore.subscribe(() => {
-    if (userId() === lastUser) return
-    lastUser = userId()
+    if (token() === lastToken) return
+    lastToken = token()
     schedule(0)
   })
 

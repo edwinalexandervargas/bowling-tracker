@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js'
-import { supabaseConfigured, supabaseKey, supabaseUrl } from './supabaseConfig'
+import { authStorageKey, supabaseConfigured, supabaseKey, supabaseUrl } from './supabaseConfig'
 
 // Only import this file with a dynamic import(): it pulls in the Supabase
 // library, which is loaded on demand so it never delays the first screen.
@@ -7,5 +7,5 @@ import { supabaseConfigured, supabaseKey, supabaseUrl } from './supabaseConfig'
 if (!supabaseConfigured) throw new Error('Supabase is not configured')
 
 export const supabase = createClient(supabaseUrl!, supabaseKey!, {
-  auth: { persistSession: true, autoRefreshToken: true },
+  auth: { persistSession: true, autoRefreshToken: true, storageKey: authStorageKey ?? undefined },
 })

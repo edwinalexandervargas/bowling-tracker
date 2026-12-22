@@ -1,7 +1,8 @@
 import { create } from 'zustand'
 import type { Session } from '@supabase/supabase-js'
-import { supabaseConfigured, supabaseProblem } from '../lib/supabaseConfig'
+import { authStorageKey, supabaseConfigured, supabaseProblem } from '../lib/supabaseConfig'
 import { authUrlError } from './authUrlError'
+import { savedSession } from './savedSession'
 
 type AuthState = {
   session: Session | null
@@ -47,6 +48,10 @@ const loadSupabase = () =>
       throw err
     })
 
+// "No session" from Supabase can also mean "couldn't renew it without signal". The
+// copy it leaves on the device settles which; see savedSession.
+const orSaved = (session: Session | null) => session ?? savedSession(authStorageKey)
+
 // Not persisted here: Supabase keeps the session in localStorage itself,
 // so a signed-in user stays signed in at the alley with no signal.
 export const useAuthStore = create<AuthState>()((set) => ({
@@ -59,15 +64,19 @@ export const useAuthStore = create<AuthState>()((set) => ({
       set({ loading: false })
       return () => {}
     }
+    // Signed in on this device: open the app now. Supabase can spend half a minute
+    // retrying before it gives up on a bad connection.
+    const saved = savedSession(authStorageKey)
+    if (saved) set({ session: saved, loading: false })
     let cancelled = false
     let unsubscribe = () => {}
     loadSupabase()
       .then(async (supabase) => {
         if (cancelled) return
-        const { data } = supabase.auth.onAuthStateChange((_event, session) => set({ session, loading: false }))
+        const { data } = supabase.auth.onAuthStateChange((_event, session) => set({ session: orSaved(session), loading: false }))
         unsubscribe = () => data.subscription.unsubscribe()
         const { data: current } = await supabase.auth.getSession()
-        set({ session: current.session, loading: false })
+        set({ session: orSaved(current.session), loading: false })
       })
       // Never leave `loading` true: the app shows nothing while it is, and a
       // failed chunk fetch or a blocked request would hang there for good.
@@ -109,6 +118,6 @@ export const useAuthStore = create<AuthState>()((set) => ({
     // Read back what Supabase now holds, so the store is up to date by the time
     // this resolves (callers navigate straight after).
     const { data } = await supabase.auth.getSession()
-    set({ session: data.session })
+    set({ session: orSaved(data.session) })
   },
 }))
