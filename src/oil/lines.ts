@@ -22,18 +22,28 @@ const MIN_BREAKPOINT = 3
 const REV_BOARDS: Record<Level, number> = { low: 2, medium: 4, high: 7 }
 const SPEED_BOARDS: Record<Level, number> = { low: 1, medium: 0, high: -1 }
 
+// How far the oil has gone. The bowler says so: nothing here can know how many people are
+// on the pair, where they play or what they throw.
+export type Stage = 'fresh' | 'transition' | 'burnt'
+
+// As the track dries out, move in to where the oil still is. How many boards is a rule of
+// thumb: the target moves this many per stage, and the feet more to reach the same breakpoint.
+const STAGE_MOVES: Record<Stage, number> = { fresh: 0, transition: 1, burnt: 2 }
+const LONG_FEET = 42
+
 const clamp = (n: number, min: number, max: number) => Math.max(min, Math.min(max, n))
 
 // hook: how much stronger (+) or weaker (-) the ball is than the pattern asks for,
 // from ballPicks. A stronger ball is played further inside, a weaker one further out.
-export function suggestLine(length: number, { revRate = 'medium', ballSpeed = 'medium' }: Bowler, hook = 0): Line {
+export function suggestLine(length: number, { revRate = 'medium', ballSpeed = 'medium' }: Bowler, hook = 0, stage: Stage = 'fresh'): Line {
   const breakpoint = clamp(Math.round(length - 31), MIN_BREAKPOINT, MAX_BREAKPOINT)
   const breakpointFeet = clamp(length, 36, 48)
 
   // Long oil leaves no room to hook back, and short oil no room before the gutter:
   // both are played straighter, whatever the bowler could do.
   const room = Math.min(1, (MAX_BREAKPOINT - breakpoint) / 7, breakpoint / 7)
-  const arrows = breakpoint + Math.round((REV_BOARDS[revRate] + SPEED_BOARDS[ballSpeed]) * room)
+  const moveIn = STAGE_MOVES[stage] * (length > LONG_FEET ? 1 : 2)
+  const arrows = breakpoint + Math.round((REV_BOARDS[revRate] + SPEED_BOARDS[ballSpeed]) * room) + moveIn
   const laydown = Math.round(arrows + ((arrows - breakpoint) * ARROW_FEET) / (breakpointFeet - ARROW_FEET))
 
   // The usual 2-and-1 move for the ball: two boards at the foul line, one at the arrows.

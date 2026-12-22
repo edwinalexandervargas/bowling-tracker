@@ -4,7 +4,7 @@ import { useGameStore } from '../store/gameStore'
 import { ballName } from '../arsenal/ballLabel'
 import { formatLayout } from '../arsenal/formatLayout'
 import { coverOf, patternPlay, type PatternPlay, type Pick, type Picks } from '../oil/ballPicks'
-import { lineZones, oilEdge, shapeName, type Line, type Zone } from '../oil/lines'
+import { lineZones, oilEdge, shapeName, type Line, type Stage, type Zone } from '../oil/lines'
 import type { Level, OilSheet } from '../types'
 import { Card, SectionTitle } from './ui'
 import { StatTile } from './StatTile'
@@ -27,15 +27,21 @@ const SHAPE: Record<PatternPlay['shape'], string> = {
 const COVER = { solid: 'Solid', hybrid: 'Hybrid', pearl: 'Pearl', urethane: 'Urethane' }
 const KIND = { weak: 'Weak', medium: 'Medium', strong: 'Strong' }
 const LAYOUT = { mild: 'mild layout', benchmark: 'benchmark layout', strong: 'strong layout' }
+const START: Record<Stage, { title: string; note: string }> = {
+  fresh: { title: 'Start with', note: 'The closest match in your bag for this length and volume.' },
+  transition: { title: 'Stay with', note: 'Same ball, moved in to where the oil still is.' },
+  burnt: { title: 'Switch to', note: 'The best fit from the balls you brought, now that the oil is thin.' },
+}
 const range = (z: Zone) => `${z.from}-${z.to}`
 
 // How a pattern generally plays, which balls suit it, and where to throw the one picked.
-export function HowToPlay({ sheet, picks, picked, line, ballSpeed, onPick, slots, onSlots }: {
+export function HowToPlay({ sheet, picks, picked, line, ballSpeed, stage, onPick, slots, onSlots }: {
   sheet: OilSheet
   picks: Picks
   picked: Pick | null
   line: Line
   ballSpeed?: Level                // the one picked on the lane screen, else the profile's
+  stage: Stage
   onPick: (ballId: string) => void
   slots: number                    // how many balls are coming along
   onSlots: (slots: number) => void
@@ -53,7 +59,7 @@ export function HowToPlay({ sheet, picks, picked, line, ballSpeed, onPick, slots
   return (
     <>
       <section>
-        <SectionTitle>How it plays</SectionTitle>
+        <SectionTitle>{stage === 'fresh' ? 'How it plays' : 'How it plays fresh'}</SectionTitle>
         <Card className="space-y-2 p-4 text-sm">
           <Fact value={`${play.feet} ft`}>{LENGTH[play.length]}</Fact>
           <Fact value={`${play.ml} mL`}>{VOLUME[play.volume]}</Fact>
@@ -85,7 +91,7 @@ export function HowToPlay({ sheet, picks, picked, line, ballSpeed, onPick, slots
         {picks.start ? (
           <>
             <Slots value={Math.min(slots, sorted)} max={sorted} onChange={onSlots} />
-            <Group title="Start with" note="The closest match in your bag for this length and volume.">{list([picks.start])}</Group>
+            <Group {...(stage === 'burnt' && !picks.switched ? START.transition : START[stage])}>{list([picks.start])}</Group>
             {picks.weaker.length > 0 && (
               <Group title="If it hooks too much" note="Move your feet 2 boards in and your target 1. Still too much? Go weaker.">{list(picks.weaker)}</Group>
             )}
@@ -109,7 +115,7 @@ export function HowToPlay({ sheet, picks, picked, line, ballSpeed, onPick, slots
           </p>
         )}
         <p className="text-xs text-muted">
-          A general guide: balls are grouped by cover, surface, RG, differential and layout, then matched to the oil. It doesn't account for the lane surface or how the oil breaks down.
+          A general guide: balls are grouped by cover, surface, RG, differential and layout, then matched to the oil. The later stages are rules of thumb: how lanes really break down depends on who is on the pair and the lane surface.
         </p>
       </section>
     </>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { boardAt, lineZones, oilEdge, shapeName, suggestLine, type Line } from './lines'
+import { boardAt, lineZones, oilEdge, shapeName, suggestLine, type Line, type Stage } from './lines'
 import { roundThree } from './fixtures'
 import type { OilSheet } from '../types'
 
@@ -36,12 +36,32 @@ describe('the ball', () => {
   })
 })
 
+describe('the stage of the night', () => {
+  const at = (ft: number, stage: Stage) => suggestLine(ft, { revRate: 'high' }, 0, stage)
+  it('fresh is the line without a stage', () => {
+    expect(at(40, 'fresh')).toEqual(suggestLine(40, { revRate: 'high' }))
+  })
+  it('the same ball moves further in at each stage, to the same breakpoint', () => {
+    for (const ft of [35, 40, 44, 50]) {
+      const [fresh, transition, burnt] = (['fresh', 'transition', 'burnt'] as const).map((s) => at(ft, s))
+      expect(transition.laydown).toBeGreaterThan(fresh.laydown)
+      expect(burnt.laydown).toBeGreaterThan(transition.laydown)
+      expect(burnt.arrows).toBeGreaterThan(transition.arrows)
+      expect(burnt.breakpoint).toBe(fresh.breakpoint)
+    }
+  })
+  it('long oil has less room to move in', () => {
+    const move = (ft: number) => at(ft, 'burnt').arrows - at(ft, 'fresh').arrows
+    expect(move(50)).toBeLessThan(move(40))
+  })
+})
+
 it('every line and zone stays on the lane and outside the pocket', () => {
   for (let ft = 30; ft <= 55; ft++) {
     for (const revRate of ['low', 'medium', 'high'] as const) {
       for (const ballSpeed of ['low', 'medium', 'high'] as const) {
-        for (const hook of [-6, -2, 0, 2, 6]) {
-          const zones = lineZones(suggestLine(ft, { revRate, ballSpeed }, hook))
+        for (const [hook, stage] of [-6, -2, 0, 2, 6].flatMap((h) => (['fresh', 'transition', 'burnt'] as const).map((s) => [h, s] as const))) {
+          const zones = lineZones(suggestLine(ft, { revRate, ballSpeed }, hook, stage))
           for (const z of Object.values(zones)) {
             expect(z.from).toBeGreaterThanOrEqual(1)
             expect(z.to).toBeLessThanOrEqual(39)

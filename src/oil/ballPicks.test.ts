@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { Ball, BallSpec, OilSheet } from '../types'
 import { categorize, coverOf, patternPlay, pickBalls, type BagBall } from './ballPicks'
 import { roundThree } from './fixtures'
+import type { Stage } from './lines'
 
 let n = 0
 const ball = (name: string, coverstock: string | undefined, surface: string, rg?: number, differential?: number, massBiasDiff?: number): BagBall => {
@@ -154,6 +155,42 @@ describe('filling the slots', () => {
     expect(pickBalls(roundThree, 'left', {}, [...bag, mystery]).unknown).toEqual([mystery])
   })
   it('an empty bag has nothing to start with', () => {
-    expect(pickBalls(roundThree, 'left', {}, [])).toEqual({ start: null, weaker: [], stronger: [], extra: [], rest: [], unknown: [] })
+    expect(pickBalls(roundThree, 'left', {}, [])).toEqual({ start: null, switched: false, weaker: [], stronger: [], extra: [], rest: [], unknown: [] })
+  })
+})
+
+describe('as the oil breaks down', () => {
+  const bowler = { revRate: 'high', ballSpeed: 'low' } as const
+  const at = (stage: Stage, slots = 5, s = roundThree) => pickBalls(s, 'left', bowler, bag, slots, stage)
+
+  it('never repacks: the balls that came along and stayed home are the same all night', () => {
+    for (const slots of [1, 3, 5, 7, 10]) {
+      const fresh = at('fresh', slots)
+      for (const stage of ['transition', 'burnt'] as const) {
+        expect(names(taken(at(stage, slots))).sort()).toEqual(names(taken(fresh)).sort())
+        expect(names(at(stage, slots).rest)).toEqual(names(fresh.rest))
+      }
+    }
+  })
+  it('transition keeps the ball: the first answer is to move', () => {
+    expect(at('transition').start!.bag).toBe(at('fresh').start!.bag)
+  })
+  it('burnt goes to a weaker, cleaner one', () => {
+    const { start } = at('burnt')
+    expect(names([start!])).toEqual(['Ion Pro Pearl'])
+    expect(names(at('burnt').stronger)).toContain('Ion Pro Solid')
+  })
+  it('every ball is still weaker or stronger than the one in hand', () => {
+    const { start, weaker, stronger } = at('burnt')
+    expect(weaker.every((p) => p.hook < start!.hook) && stronger.every((p) => p.hook > start!.hook)).toBe(true)
+  })
+  it('says when it is time to change balls, and when there is nothing to change to', () => {
+    expect([at('fresh'), at('transition'), at('burnt'), at('burnt', 1)].map((p) => p.switched)).toEqual([false, false, true, false])
+  })
+  it('with one ball there is nothing to change to', () => {
+    expect(at('burnt', 1).start!.bag).toBe(at('fresh', 1).start!.bag)
+  })
+  it('an empty bag has nothing at any stage', () => {
+    expect(pickBalls(roundThree, 'left', {}, [], 5, 'burnt').start).toBeNull()
   })
 })
