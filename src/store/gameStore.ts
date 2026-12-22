@@ -4,7 +4,8 @@ import { isFrameComplete } from '../scoring/frame'
 import { addFoul, addShot } from '../game/game'
 import { resumePoint } from '../sessions/resume'
 import { removeLastShot } from '../game/removeLastShot'
-import type { Ball, BallSpec, Session, Pattern, BowlerProfile, Game, SeasonClose } from '../types'
+import { replaceFrame } from '../game/replaceFrame'
+import type { Ball, BallSpec, Session, Pattern, BowlerProfile, Game, SeasonClose, Shot } from '../types'
 import type { Collections } from '../sync/tables'
 import { blockedForGuest, isGuest } from '../guest/guestStore'
 
@@ -73,6 +74,7 @@ type AppState = {
   recordShot: (pinsAfter: number) => void
   recordFoul: () => void
   undoShot: () => void
+  fixFrame: (sessionId: string, gameId: string, frameIndex: number, shots: Shot[]) => void
   goToFrame: (frameIndex: number) => void
   nextGame: () => void
 }
@@ -326,6 +328,18 @@ export const useGameStore = create<AppState>()(
         set({
           sessions: replaceGame(state.sessions, entry.sessionId, entry.gameIndex, newGame),
           activeEntry: { ...entry, frameIndex: frameOfUndoneShot },
+        })
+      },
+
+      // Swaps a finished frame for one entered again, in any game of any night. Entry
+      // doesn't move: the frame was finished before and still is.
+      fixFrame: (sessionId, gameId, frameIndex, shots) => {
+        const { sessions } = get()
+        const games = sessions.find((s) => s.id === sessionId)?.games ?? []
+        const gameIndex = games.findIndex((g) => g.id === gameId)
+        if (gameIndex === -1) return
+        set({
+          sessions: replaceGame(sessions, sessionId, gameIndex, replaceFrame(games[gameIndex], frameIndex, shots)),
         })
       },
 

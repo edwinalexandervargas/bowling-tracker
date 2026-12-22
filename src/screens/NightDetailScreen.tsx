@@ -2,13 +2,15 @@ import { useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router'
 import { useGameStore } from '../store/gameStore'
 import { Scoresheet } from '../components/Scoresheet'
+import { FrameFixer } from '../components/FrameFixer'
+import { canFixFrame } from '../game/replaceFrame'
 import { StatTile } from '../components/StatTile'
 import { Page, Card } from '../components/ui'
 import { gameScore, pct, fmtPct, shotStats } from '../stats/stats'
 import { count } from '../format'
 import { isUnfinishedNight } from '../sessions/unfinished'
 import { DeleteNightConfirm } from '../components/DeleteNightConfirm'
-import { primaryButton, quietDangerButton } from '../components/styles'
+import { primaryButton, quietDangerButton, quietTextButton } from '../components/styles'
 
 const TYPE_LABEL = { league: 'League', tournament: 'Tournament', practice: 'Practice' } as const
 const BACK = { to: '/nights', label: 'Nights' }
@@ -22,6 +24,7 @@ export function NightDetailScreen() {
   const resumeSession = useGameStore((s) => s.resumeSession)
   const navigate = useNavigate()
   const [confirmingDelete, setConfirmingDelete] = useState(false)
+  const [fixingGameId, setFixingGameId] = useState<string | null>(null)
 
   const frames = useMemo(() => session?.games.flatMap((g) => g.frames) ?? [], [session])
   const shots = useMemo(() => shotStats(frames), [frames])
@@ -94,7 +97,29 @@ export function NightDetailScreen() {
               ? <span className="text-sm text-muted">In progress</span>
               : <span className="num text-xl font-semibold">{scores[i]}</span>}
           </div>
-          <Scoresheet game={game} currentFrame={-1} showLeaves />
+          {fixingGameId === game.id ? (
+            <FrameFixer
+              sessionId={session.id}
+              game={game}
+              onDone={() => setFixingGameId(null)}
+              className="flex flex-col gap-4 pb-4"
+              showLeaves
+            />
+          ) : (
+            <>
+              <Scoresheet game={game} currentFrame={-1} showLeaves />
+              {canFixFrame(game, 0) && (
+                <button
+                  type="button"
+                  onClick={() => setFixingGameId(game.id)}
+                  aria-label={`Fix a frame in game ${i + 1}`}
+                  className={quietTextButton}
+                >
+                  Fix a frame
+                </button>
+              )}
+            </>
+          )}
         </section>
       ))}
 

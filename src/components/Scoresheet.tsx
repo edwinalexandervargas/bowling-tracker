@@ -1,6 +1,6 @@
 import type { Game, Shot } from '../types'
-import { pinsKnockedDown } from '../pins/pins'
 import { gameToRolls } from '../game/gameToRolls'
+import { shotMark } from '../game/shotMark'
 import { frameScores } from '../scoring/scorer'
 import { isSplit } from '../pins/leaves'
 import { MiniDeck } from './MiniDeck'
@@ -10,17 +10,6 @@ type ScoresheetProps = {
   game: Game
   currentFrame: number
   showLeaves?: boolean // extra row under each frame with the pins left after the first ball
-}
-
-// Display mark for one shot, like an alley scoresheet:
-// X = strike, / = spare, F = foul, - = gutter/miss, otherwise the count
-function shotMark(shots: Shot[], i: number): string {
-  const shot = shots[i]
-  if (shot.foul) return 'F'
-  const freshRack = isFreshRackShot(shots, i)
-  if (shot.pinsAfter === 0) return freshRack ? 'X' : '/'
-  const count = pinsKnockedDown(shot.pinsBefore, shot.pinsAfter)
-  return count === 0 ? '-' : String(count)
 }
 
 // First ball at a full rack that left a split

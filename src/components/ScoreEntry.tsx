@@ -10,7 +10,15 @@ import { PinDeck } from './PinDeck'
 import { Scoresheet } from './Scoresheet'
 import { SessionSetup } from './SessionSetup'
 import { DeleteNightConfirm } from './DeleteNightConfirm'
+import { FrameFixer } from './FrameFixer'
+import { canFixFrame } from '../game/replaceFrame'
 import { primaryButton, secondaryButton, quietTextButton, quietDangerButton } from './styles'
+
+// Phone held upright: the column fills the screen and the pins sit at the bottom,
+// inside thumb reach (9rem = the padding, title and bottom bar around this block).
+// Sideways there is no height to spare, so the sheet goes left and the pins right.
+const entryLayout =
+  'flex min-h-[calc(100dvh-9rem-env(safe-area-inset-bottom))] w-full flex-col gap-4 md:min-h-0 short:grid short:min-h-0 short:grid-cols-2 short:items-center short:gap-6'
 
 // Layer 3, step 1: connect the EXISTING PinDeck to the store.
 // PinDeck itself is unchanged; this component is the only thing that knows about Zustand.
@@ -30,6 +38,7 @@ export function ScoreEntry() {
 
   const [error, setError] = useState<string | null>(null)
   const [confirmingDelete, setConfirmingDelete] = useState(false)
+  const [fixing, setFixing] = useState(false)
 
   if (!activeEntry || !game) {
     return <SessionSetup />
@@ -37,10 +46,18 @@ export function ScoreEntry() {
 
   const { frameIndex, gameIndex, sessionId } = activeEntry
 
+  if (fixing) {
+    return <FrameFixer sessionId={sessionId} game={game} onDone={() => setFixing(false)} className={entryLayout} />
+  }
+
   // Undo on the left, Delete night on the right: far apart so a thumb can't
-  // hit the wrong one. Delete swaps the row for a confirm step.
+  // hit the wrong one. Fix a frame sits between them once a frame is finished. Delete swaps the row for a confirm step.
   const undo = () => {
     undoShot()
+    setError(null)
+  }
+  const startFixing = () => {
+    setFixing(true)
     setError(null)
   }
   const secondaryActions = (canUndo: boolean) =>
@@ -54,6 +71,11 @@ export function ScoreEntry() {
           </button>
         ) : (
           <span />
+        )}
+        {canFixFrame(game, 0) && (
+          <button type="button" onClick={startFixing} className={quietTextButton}>
+            Fix a frame
+          </button>
         )}
         <button type="button" onClick={() => setConfirmingDelete(true)} className={quietDangerButton}>
           Delete night
@@ -99,10 +121,7 @@ export function ScoreEntry() {
   const handleFoul = () => tryBall(recordFoul)
 
   return (
-    // Phone held upright: the column fills the screen and the pins sit at the bottom,
-    // inside thumb reach (9rem = the padding, title and bottom bar around this block).
-    // Sideways there is no height to spare, so the sheet goes left and the pins right.
-    <div className="flex min-h-[calc(100dvh-9rem-env(safe-area-inset-bottom))] w-full flex-col gap-4 md:min-h-0 short:grid short:min-h-0 short:grid-cols-2 short:items-center short:gap-6">
+    <div className={entryLayout}>
       <div className="space-y-3 short:space-y-2">
         <Scoresheet game={game} currentFrame={frameIndex} />
 
