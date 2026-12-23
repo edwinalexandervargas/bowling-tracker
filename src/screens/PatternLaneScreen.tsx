@@ -3,6 +3,7 @@ import { useParams } from 'react-router'
 import { useGameStore } from '../store/gameStore'
 import { blockedForGuest } from '../guest/guestStore'
 import { LaneMap } from '../components/LaneMap'
+import { GamePlanCard } from '../components/GamePlanCard'
 import { HowToPlay } from '../components/HowToPlay'
 import { OilForm } from '../components/OilForm'
 import { StatTile } from '../components/StatTile'
@@ -10,6 +11,7 @@ import { Card, Page, Segmented } from '../components/ui'
 import { primaryButton, secondaryButton, textButton } from '../components/styles'
 import { suggestLine, type Stage } from '../oil/lines'
 import { pickBalls } from '../oil/ballPicks'
+import { gamePlan } from '../oil/gamePlan'
 import { loadBallsTaken, saveBallsTaken } from '../oil/ballsTaken'
 import { oilLength, oilTotals, outsideRatio, sheetWarnings } from '../oil/oil'
 import { emptyDraft, oilToDraft, validateOilDraft, type OilDraft, type OilErrors } from '../oil/oilDraft'
@@ -59,11 +61,16 @@ function PatternLane({ pattern }: { pattern: Pattern }) {
   const typed = useMemo(() => (draft ? validateOilDraft(draft) : null), [draft])
   const sheet = typed ? (typed.ok ? typed.value : null) : (pattern.oil ?? null)
   // The advice is for a saved lane, not one still being typed
-  const picks = useMemo(() => {
-    if (draft || !sheet) return null
-    const bag = balls.map((ball) => ({ ball, spec: specs.find((s) => s.id === ball.specId) }))
-    return pickBalls(sheet, hand ?? 'right', { revRate: profile?.revRate, ballSpeed }, bag, slots, stage)
-  }, [draft, sheet, hand, profile?.revRate, ballSpeed, balls, specs, slots, stage])
+  const bag = useMemo(() => balls.map((ball) => ({ ball, spec: specs.find((s) => s.id === ball.specId) })), [balls, specs])
+  const revRate = profile?.revRate
+  const picks = useMemo(
+    () => (draft || !sheet ? null : pickBalls(sheet, hand ?? 'right', { revRate, ballSpeed }, bag, slots, stage)),
+    [draft, sheet, hand, revRate, ballSpeed, bag, slots, stage],
+  )
+  const plan = useMemo(
+    () => (draft || !sheet ? null : gamePlan(sheet, hand ?? 'right', { revRate, ballSpeed }, bag, slots)),
+    [draft, sheet, hand, revRate, ballSpeed, bag, slots],
+  )
   const picked = picks && ([picks.start, ...picks.weaker, ...picks.stronger, ...picks.extra, ...picks.rest].find((p) => p?.bag.ball.id === pickedId) ?? picks.start)
   const line = picks && sheet ? suggestLine(oilLength(sheet), { revRate: profile?.revRate, ballSpeed }, picked?.hook, stage) : null
   const warnings = sheet ? sheetWarnings(sheet, pattern) : []
@@ -143,6 +150,8 @@ function PatternLane({ pattern }: { pattern: Pattern }) {
             </Card>
             </div>
             <div className={`space-y-6 ${draft ? 'lg:col-start-2' : ''}`}>
+              {plan && <GamePlanCard plan={plan} isShown={(s) => s.stage === stage && s.pick.bag.ball.id === picked?.bag.ball.id}
+                onShow={(s) => { setStage(s.stage); setPickedId(s.pick.bag.ball.id) }} />}
               {picks && line && <HowToPlay sheet={sheet} picks={picks} picked={picked} line={line} ballSpeed={ballSpeed} stage={stage} onPick={setPickedId}
                 slots={slots} onSlots={(n) => { setSlots(n); saveBallsTaken(n) }} />}
               <Totals sheet={sheet} />
