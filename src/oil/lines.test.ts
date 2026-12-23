@@ -56,6 +56,22 @@ describe('the stage of the night', () => {
   })
 })
 
+it('never aims in toward the pocket: at the most it is straight, and the hook does the rest', () => {
+  for (let ft = 26; ft <= 55; ft++) {
+    for (const revRate of ['low', 'medium', 'high'] as const) {
+      for (const ballSpeed of ['low', 'medium', 'high'] as const) {
+        for (const hook of [-6, -4, -2, -1, 0, 1, 2, 4, 6]) {
+          for (const stage of ['fresh', 'transition', 'burnt'] as const) {
+            const line = suggestLine(ft, { revRate, ballSpeed }, hook, stage)
+            expect(line.laydown).toBeGreaterThanOrEqual(line.arrows)
+            expect(line.arrows).toBeGreaterThanOrEqual(line.breakpoint)
+          }
+        }
+      }
+    }
+  }
+})
+
 it('every line and zone stays on the lane and outside the pocket', () => {
   for (let ft = 30; ft <= 55; ft++) {
     for (const revRate of ['low', 'medium', 'high'] as const) {

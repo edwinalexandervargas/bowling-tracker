@@ -50,10 +50,13 @@ export function suggestLine(length: number, { revRate = 'medium', ballSpeed = 'm
   // The breakpoint shifts by as much as the new angle moves it.
   const moves = clamp(Math.round(hook / 1.5), -2, 2)
   const drift = moves * (2 - breakpointFeet / ARROW_FEET)
+  const target = Math.max(MIN_BREAKPOINT, arrows + moves)
   return {
-    laydown: Math.max(MIN_BREAKPOINT, laydown + 2 * moves),
-    arrows: Math.max(MIN_BREAKPOINT, arrows + moves),
-    breakpoint: clamp(Math.round(breakpoint + drift), MIN_BREAKPOINT, MAX_BREAKPOINT),
+    // A weak ball on long oil would end up aimed in at the pocket, and hook past it.
+    // Straight is the limit, so the whole line moves out with the ball instead.
+    laydown: Math.max(target, laydown + 2 * moves),
+    arrows: target,
+    breakpoint: Math.min(target, clamp(Math.round(breakpoint + drift), MIN_BREAKPOINT, MAX_BREAKPOINT)),
     breakpointFeet,
   }
 }
