@@ -5,6 +5,7 @@ import { ballName } from '../arsenal/ballLabel'
 import { formatLayout } from '../arsenal/formatLayout'
 import { coverOf, patternPlay, type PatternPlay, type Pick, type Picks } from '../oil/ballPicks'
 import { lineZones, oilEdge, shapeName, type Line, type Stage, type Zone } from '../oil/lines'
+import { closestEvent, closestPlay, coachTip, FLAT_TIP } from '../oil/proPlays'
 import type { Level, OilSheet } from '../types'
 import { Card, SectionTitle } from './ui'
 import { StatTile } from './StatTile'
@@ -29,8 +30,8 @@ const KIND = { weak: 'Weak', medium: 'Medium', strong: 'Strong' }
 const LAYOUT = { mild: 'mild layout', benchmark: 'benchmark layout', strong: 'strong layout' }
 const START: Record<Stage, { title: string; note: string }> = {
   fresh: { title: 'Start with', note: 'The closest match in your bag for this length and volume.' },
-  transition: { title: 'Stay with', note: 'Same ball, moved in to where the oil still is.' },
-  burnt: { title: 'Switch to', note: 'The best fit from the balls you brought, now that the oil is thin.' },
+  transition: { title: 'Stay with', note: 'Same ball, on the line above.' },
+  burnt: { title: 'Switch to', note: 'The best fit from the balls you brought, now that there is less oil.' },
 }
 const range = (z: Zone) => `${z.from}-${z.to}`
 
@@ -86,12 +87,14 @@ export function HowToPlay({ sheet, picks, picked, line, ballSpeed, stage, onPick
         )}
       </section>
 
+      <ProCard feet={play.feet} flat={play.shape === 'flat'} />
+
       <section className="space-y-4">
         <SectionTitle>Which ball</SectionTitle>
         {picks.start ? (
           <>
             <Slots value={Math.min(slots, sorted)} max={sorted} onChange={onSlots} />
-            <Group {...(stage === 'burnt' && !picks.switched ? START.transition : START[stage])}>{list([picks.start])}</Group>
+            <Group {...(stage === 'fresh' ? START.fresh : picks.switched ? START.burnt : START.transition)}>{list([picks.start])}</Group>
             {picks.weaker.length > 0 && (
               <Group title="If it hooks too much" note="Move your feet 2 boards in and your target 1. Still too much? Go weaker.">{list(picks.weaker)}</Group>
             )}
@@ -121,6 +124,55 @@ export function HowToPlay({ sheet, picks, picked, line, ballSpeed, stage, onPick
     </>
   )
 }
+
+// What people who play these for a living do on the closest published patterns.
+function ProCard({ feet, flat }: { feet: number; flat: boolean }) {
+  const event = closestEvent(feet)
+  const play = closestPlay(feet)
+  const tips = [coachTip(feet), ...(flat ? [FLAT_TIP] : [])]
+  const length = (p: { pattern: string; feet: number }) => {
+    const gap = Math.abs(p.feet - feet)
+    return `${p.pattern}, ${p.feet} ft${gap > 0 ? ` (${gap} ft ${p.feet < feet ? 'shorter' : 'longer'})` : ', the same length'}`
+  }
+  return (
+    <section>
+      <SectionTitle>What the pros do</SectionTitle>
+      <Card className="divide-y divide-line text-sm *:p-4">
+        <div>
+          <h3 className="font-medium">What they threw in {event.year}</h3>
+          <p className="mb-2 text-muted">{event.event}: {length(event)}</p>
+          <ul className="space-y-2">
+            {event.thrown.map((t) => (
+              <li key={t.who}>
+                <span className="block font-medium text-accent">{t.who}{t.lefty && ', two-handed lefty'}</span>
+                {t.ball}
+              </li>
+            ))}
+          </ul>
+        </div>
+        <div>
+          <h3 className="font-medium">Where they play</h3>
+          <p className="mb-2 text-muted">{play.who}, {play.year}: {length(play)}</p>
+          <p>{play.start} <span className="text-muted">Later:</span> {play.later}</p>
+        </div>
+        <div className="space-y-2">
+          <h3 className="font-medium">What coaches say</h3>
+          {tips.map((t) => <p key={t.tip}>{t.tip}</p>)}
+        </div>
+        <p className="text-xs text-muted">
+          Boards count from your side. Sources:{' '}
+          {[event.source, play.source, ...tips.map((t) => t.source)].map((s, i) => (
+            <span key={s.url}>{i > 0 && ', '}<Source {...s} /></span>
+          ))}.
+        </p>
+      </Card>
+    </section>
+  )
+}
+
+const Source = ({ label, url }: { label: string; url: string }) => (
+  <a href={url} target="_blank" rel="noreferrer" className="underline underline-offset-4 hover:text-ink">{label}</a>
+)
 
 function Slots({ value, max, onChange }: { value: number; max: number; onChange: (value: number) => void }) {
   const button = 'flex h-tap w-tap items-center justify-center rounded-lg bg-raised text-xl font-medium disabled:opacity-40'

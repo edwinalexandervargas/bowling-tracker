@@ -19,7 +19,7 @@ const MAX_BREAKPOINT = 16
 const MIN_BREAKPOINT = 3
 
 // How many boards the ball can be sent out and still come back.
-const REV_BOARDS: Record<Level, number> = { low: 2, medium: 4, high: 7 }
+const REV_BOARDS: Record<Level, number> = { low: 2, medium: 4, high: 6 }
 const SPEED_BOARDS: Record<Level, number> = { low: 1, medium: 0, high: -1 }
 
 // How far the oil has gone. The bowler says so: nothing here can know how many people are
@@ -30,6 +30,7 @@ export type Stage = 'fresh' | 'transition' | 'burnt'
 // thumb: the target moves this many per stage, and the feet more to reach the same breakpoint.
 const STAGE_MOVES: Record<Stage, number> = { fresh: 0, transition: 1, burnt: 2 }
 const LONG_FEET = 42
+export const SHORT_FEET = 36
 
 const clamp = (n: number, min: number, max: number) => Math.max(min, Math.min(max, n))
 
@@ -39,10 +40,12 @@ export function suggestLine(length: number, { revRate = 'medium', ballSpeed = 'm
   const breakpoint = clamp(Math.round(length - 31), MIN_BREAKPOINT, MAX_BREAKPOINT)
   const breakpointFeet = clamp(length, 36, 48)
 
-  // Long oil leaves no room to hook back, and short oil no room before the gutter:
-  // both are played straighter, whatever the bowler could do.
-  const room = Math.min(1, (MAX_BREAKPOINT - breakpoint) / 7, breakpoint / 7)
-  const moveIn = STAGE_MOVES[stage] * (length > LONG_FEET ? 1 : 2)
+  // How much of that the pattern allows. Short oil is played up the gutter. Long oil is
+  // played from inside with a shallow angle. Checked against the pros in proPlays.ts.
+  const room = Math.min(1, 1 - ((breakpoint - 10) / 6) * 0.7, (breakpoint - 2) / 5)
+  // On short oil pros go weaker in the same spot first, and only move in after that
+  const staying = length <= SHORT_FEET && stage === 'transition'
+  const moveIn = staying ? 0 : STAGE_MOVES[stage] * (length > LONG_FEET ? 1 : 2)
   const arrows = breakpoint + Math.round((REV_BOARDS[revRate] + SPEED_BOARDS[ballSpeed]) * room) + moveIn
   const laydown = Math.round(arrows + ((arrows - breakpoint) * ARROW_FEET) / (breakpointFeet - ARROW_FEET))
 

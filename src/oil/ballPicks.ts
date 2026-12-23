@@ -1,5 +1,5 @@
 import type { Ball, BallSpec, Hand, Level, OilSheet } from '../types'
-import type { Bowler, Stage } from './lines'
+import { SHORT_FEET, type Bowler, type Stage } from './lines'
 import { layoutKind, layoutStrength, type LayoutKind } from './layoutStrength'
 import { oilLength, oilTotals, outsideRatio } from './oil'
 
@@ -167,7 +167,9 @@ function pickForStage(sheet: OilSheet, hand: Hand, bowler: Bowler, bag: BagBall[
   const now = (p: Pick): Pick => ({ ...p, hook: hookOrder(needMet(p.category)) - hookOrder(need) })
 
   const kinds = [packed.start, ...packed.weaker, ...packed.stronger].map(now)
-  const start = stage === 'burnt' ? [...kinds].sort((a, b) => misfit(a) - misfit(b))[0] : kinds[0]
+  // Transition: on short oil a step weaker, as pros do, otherwise the same ball
+  const next = play.feet <= SHORT_FEET && packed.weaker.length > 0 ? kinds[1] : kinds[0]
+  const start = stage === 'burnt' ? [...kinds].sort((a, b) => misfit(a) - misfit(b))[0] : next
   const byStep = (a: Pick, b: Pick) => Math.abs(a.hook - start.hook) - Math.abs(b.hook - start.hook)
   const others = kinds.filter((p) => p !== start)
   return {

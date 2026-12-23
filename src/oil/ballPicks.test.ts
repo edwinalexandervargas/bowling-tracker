@@ -175,6 +175,14 @@ describe('as the oil breaks down', () => {
   it('transition keeps the ball: the first answer is to move', () => {
     expect(at('transition').start!.bag).toBe(at('fresh').start!.bag)
   })
+  it('on short oil, transition goes a step weaker, if there is one', () => {
+    const short = sheet(35, 6)
+    const noUrethane = bag.filter((b) => b !== urethane)
+    const at = (stage: Stage, balls: BagBall[]) => pickBalls(short, 'left', bowler, balls, 5, stage)
+    const fresh = at('fresh', noUrethane)
+    expect(at('transition', noUrethane).start!.bag).toBe((fresh.weaker[0] ?? fresh.start!).bag)
+    expect(at('transition', bag).start!.bag).toBe(at('fresh', bag).start!.bag) // urethane is already the weakest
+  })
   it('burnt goes to a weaker, cleaner one', () => {
     const { start } = at('burnt')
     expect(names([start!])).toEqual(['Ion Pro Pearl'])
@@ -192,5 +200,16 @@ describe('as the oil breaks down', () => {
   })
   it('an empty bag has nothing at any stage', () => {
     expect(pickBalls(roundThree, 'left', {}, [], 5, 'burnt').start).toBeNull()
+  })
+})
+
+describe('against what the 2026 Tour threw', () => {
+  it('37 ft and under: urethane', () => {
+    for (const ft of [35, 37]) expect(names([pick(sheet(ft, 8)).start!]), String(ft)).toEqual(['Pitch Black 78'])
+  })
+  it('50 ft: an asymmetrical solid first, with the Bionic next', () => {
+    const { start, weaker } = pick(roundThree, 5, { revRate: 'high', ballSpeed: 'low' })
+    expect([coverOf(start!.bag), start!.category.asymmetrical]).toEqual(['solid', true])
+    expect(names(weaker)[0]).toBe('Bionic')
   })
 })

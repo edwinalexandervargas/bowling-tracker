@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { boardAt, lineZones, oilEdge, shapeName, suggestLine, type Line, type Stage } from './lines'
 import { roundThree } from './fixtures'
+import { closestEvent, closestPlay, coachTip, PRO_PLAYS } from './proPlays'
 import type { OilSheet } from '../types'
 
 describe('the breakpoint', () => {
@@ -42,7 +43,7 @@ describe('the stage of the night', () => {
     expect(at(40, 'fresh')).toEqual(suggestLine(40, { revRate: 'high' }))
   })
   it('the same ball moves further in at each stage, to the same breakpoint', () => {
-    for (const ft of [35, 40, 44, 50]) {
+    for (const ft of [37, 40, 44, 50]) {
       const [fresh, transition, burnt] = (['fresh', 'transition', 'burnt'] as const).map((s) => at(ft, s))
       expect(transition.laydown).toBeGreaterThan(fresh.laydown)
       expect(burnt.laydown).toBeGreaterThan(transition.laydown)
@@ -116,5 +117,37 @@ describe('oilEdge', () => {
   it('none when it is even from gutter to gutter', () => {
     const flat: OilSheet = { perBoard: 50, forward: [{ left: 1, right: 39, loads: 4, from: 0, to: 40 }], reverse: [] }
     expect(oilEdge(flat, 'left')).toBeNull()
+  })
+})
+
+describe('against the boards pros and coaches give', () => {
+  const pro = (pattern: string) => PRO_PLAYS.find((p) => p.pattern === pattern)!
+  const outside = (board: number, [from, to]: [number, number]) => Math.max(from - board, board - to, 0)
+  const power = (ft: number) => suggestLine(ft, { revRate: 'high' })
+
+  it('the breakpoint is within 3 boards of every pro', () => {
+    for (const p of PRO_PLAYS) expect(outside(power(p.feet).breakpoint, p.breakpoint!), p.pattern).toBeLessThanOrEqual(3)
+  })
+  it('the arrows are within 4 boards on short and medium patterns', () => {
+    for (const p of [pro('Viper'), pro('Chameleon'), pro('Scorpion')]) expect(outside(power(p.feet).arrows, p.arrows!), p.pattern).toBeLessThanOrEqual(4)
+  })
+  it('on very short oil, at or outside the first arrow', () => {
+    expect(power(26).arrows).toBeLessThanOrEqual(5)
+  })
+  it('on long oil, inside the third arrow with a shallow angle', () => {
+    for (const ft of [43, 48, 50]) {
+      expect(power(ft).arrows, String(ft)).toBeGreaterThan(15)
+      expect(power(ft).arrows - power(ft).breakpoint, String(ft)).toBeLessThanOrEqual(5)
+    }
+  })
+  it('on short oil, transition keeps the spot; burnt moves in', () => {
+    const at = (stage: Stage) => suggestLine(35, { revRate: 'high' }, 0, stage)
+    expect(at('transition')).toEqual(at('fresh'))
+    expect(at('burnt').arrows).toBeGreaterThan(at('fresh').arrows)
+  })
+  it('finds the published pattern closest in length, and the tip for it', () => {
+    expect([26, 38, 40, 50].map((ft) => closestPlay(ft).pattern)).toEqual(['Cheetah', 'Viper', 'Chameleon', 'Shark'])
+    expect([26, 38, 50].map((ft) => closestEvent(ft).pattern)).toEqual(['Cheetah', 'Viper', 'Badger'])
+    expect(new Set([30, 39, 50].map((ft) => coachTip(ft).tip)).size).toBe(3)
   })
 })
