@@ -138,6 +138,11 @@ const COVERS: Record<Strength, string> = {
   medium: 'pearl at 2000 or rougher, or hybrid above 2000',
   strong: 'solid, or hybrid at 2000 or rougher',
 }
+// A pattern between two strengths takes either, said in one go
+const BETWEEN: Record<string, string> = {
+  'weak,medium': 'Pearl, or hybrid above 2000',
+  'medium,strong': 'Solid or hybrid, or pearl at 2000 or rougher',
+}
 const RG: Record<Level, string> = { low: 'Low, up to 2.51', medium: 'Low to medium, up to 2.56', high: 'High, 2.57 and up' }
 const DIFF: Record<Level, string> = { low: 'low, up to .025', medium: 'medium, .026 to .046', high: 'high, .047 and up' }
 const sentence = (parts: string[]) => { const s = parts.join('; or '); return s[0].toUpperCase() + s.slice(1) }
@@ -148,7 +153,7 @@ function SpecCard({ ideal, picked }: { ideal: IdealSpecs; picked: Pick | null })
   const fits = picked && matches(picked.bag, ideal)
   const { rg, differential } = picked?.bag.spec ?? {}
   const rows = [
-    { label: 'Cover', ideal: ideal.urethane ? 'Urethane' : sentence(ideal.covers.map((c) => COVERS[c])), fits: fits?.cover, own: picked && `${COVER[coverOf(picked.bag)!]} ${picked.bag.ball.surface}` },
+    { label: 'Cover', ideal: ideal.urethane ? 'Urethane' : BETWEEN[ideal.covers.join()] ?? sentence(ideal.covers.map((c) => COVERS[c])), fits: fits?.cover, own: picked && `${COVER[coverOf(picked.bag)!]} ${picked.bag.ball.surface}` },
     { label: 'RG', ideal: RG[ideal.rg], fits: fits?.rg, own: rg },
     { label: 'Diff', ideal: sentence(ideal.differentials.map((d) => DIFF[d])), fits: fits?.differential, own: differential?.toFixed(3) },
     { label: 'Core', ideal: ideal.asymmetrical ? 'Asymmetrical' : 'Symmetrical', fits: fits?.core, own: picked && (picked.category.asymmetrical ? 'Asymmetrical' : 'Symmetrical') },
@@ -164,9 +169,9 @@ function SpecCard({ ideal, picked }: { ideal: IdealSpecs; picked: Pick | null })
               <dd>
                 {r.ideal}
                 {picked && (
-                  <span className={`block ${r.fits ? 'text-win' : 'text-muted'}`}>
-                    {r.fits ? '✓' : '✗'} {ballName(picked.bag.ball, specs)}: {r.own}
-                    <span className="sr-only">{r.fits ? ', fits' : ', does not fit'}</span>
+                  <span className={`block ${r.fits === 'fits' ? 'text-win' : 'text-muted'}`}>
+                    {r.fits === 'fits' && '✓ '}{ballName(picked.bag.ball, specs)}: {r.own}
+                    {r.fits === 'fits' ? <span className="sr-only">, fits</span> : <span className="text-accent"> · {r.fits} than ideal</span>}
                   </span>
                 )}
               </dd>

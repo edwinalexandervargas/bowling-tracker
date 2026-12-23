@@ -162,16 +162,22 @@ export function idealSpecs(play: PatternPlay, bowler: Bowler): IdealSpecs {
   }
 }
 
-// Which of a ball's specs are what the pattern asks for. Null when it can't be sorted.
-export function matches(bag: BagBall, ideal: IdealSpecs): { cover: boolean; rg: boolean; differential: boolean; core: boolean } | null {
+// Each of a ball's specs against what the pattern asks for: missing it isn't bad, it means
+// more or less hook than ideal. Null when the ball can't be sorted.
+export type Fit = 'fits' | 'stronger' | 'milder'
+export type Fits = { cover: Fit; rg: Fit; differential: Fit; core: Fit }
+
+export function matches(bag: BagBall, ideal: IdealSpecs): Fits | null {
   const category = categorize(bag)
   if (!category) return null
+  const compare = <T>(order: T[], own: T, wanted: T[]): Fit =>
+    wanted.includes(own) ? 'fits' : order.indexOf(own) > order.indexOf(wanted[wanted.length - 1]) ? 'stronger' : 'milder'
   return {
-    cover: ideal.urethane ? coverOf(bag) === 'urethane' : ideal.covers.includes(category.cover),
-    // Medium oil suits anything that isn't a late, high RG core
-    rg: category.rg === ideal.rg || (ideal.rg === 'medium' && category.rg === 'low'),
-    differential: ideal.differentials.includes(category.differential),
-    core: category.asymmetrical === ideal.asymmetrical,
+    cover: ideal.urethane ? (coverOf(bag) === 'urethane' ? 'fits' : 'stronger') : compare(STRENGTHS, category.cover, ideal.covers),
+    // A low RG hooks sooner, so it is the strong end. Medium oil suits a low one too.
+    rg: compare<Level>(['high', 'medium', 'low'], category.rg, ideal.rg === 'medium' ? ['medium', 'low'] : [ideal.rg]),
+    differential: compare(LEVELS, category.differential, ideal.differentials),
+    core: category.asymmetrical === ideal.asymmetrical ? 'fits' : category.asymmetrical ? 'stronger' : 'milder',
   }
 }
 

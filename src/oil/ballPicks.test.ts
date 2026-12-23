@@ -259,12 +259,17 @@ describe('the specs a pattern calls for', () => {
   it('a pattern between two strengths accepts both', () => {
     const ideal3 = ideal(roundThree, { revRate: 'high', ballSpeed: 'low' })
     expect(ideal3.covers).toEqual(['medium', 'strong'])
-    expect(matches(ionProSolid, ideal3)).toEqual({ cover: true, rg: true, differential: true, core: true })
+    expect(matches(ionProSolid, ideal3)).toEqual({ cover: 'fits', rg: 'fits', differential: 'fits', core: 'fits' })
+  })
+  it('says which way a ball misses', () => {
+    const ideal3 = ideal(roundThree, { revRate: 'high', ballSpeed: 'low' })
+    expect(matches(ionMax, ideal3)).toEqual({ cover: 'fits', rg: 'fits', differential: 'stronger', core: 'fits' })
+    expect(matches(ionMax, ideal(sheet(35, 5)))).toEqual({ cover: 'stronger', rg: 'stronger', differential: 'stronger', core: 'stronger' })
   })
   it('checks a ball against it, spec by spec', () => {
-    expect(matches(ionMax, ideal(heavy))).toEqual({ cover: true, rg: true, differential: true, core: true })
-    expect(matches(concept, ideal(heavy))).toMatchObject({ cover: true, rg: false, differential: false })
-    expect(matches(urethane, ideal(sheet(35, 5)))).toMatchObject({ cover: true, rg: true, differential: true })
+    expect(matches(ionMax, ideal(heavy))).toEqual({ cover: 'fits', rg: 'fits', differential: 'fits', core: 'fits' })
+    expect(matches(concept, ideal(heavy))).toEqual({ cover: 'fits', rg: 'milder', differential: 'milder', core: 'milder' })
+    expect(matches(urethane, ideal(sheet(35, 5)))).toMatchObject({ cover: 'fits', rg: 'fits', differential: 'fits' })
   })
 })
 
