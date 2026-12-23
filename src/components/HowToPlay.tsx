@@ -6,6 +6,8 @@ import { formatLayout } from '../arsenal/formatLayout'
 import { coverOf, idealSpecs, matches, patternPlay, type IdealSpecs, type PatternPlay, type Pick, type Picks, type Strength } from '../oil/ballPicks'
 import { lineZones, type Line, type Stage, type Zone } from '../oil/lines'
 import type { Level, OilSheet } from '../types'
+import { broughtBalls } from '../oil/gamePlan'
+import { Icon } from './Icon'
 import { Card, SectionTitle } from './ui'
 import { StatTile } from './StatTile'
 
@@ -32,11 +34,6 @@ const PACE: Record<PatternPlay['pace'], [string, string]> = {
 const COVER = { solid: 'Solid', hybrid: 'Hybrid', pearl: 'Pearl', urethane: 'Urethane' }
 const KIND = { weak: 'Weak', medium: 'Medium', strong: 'Strong' }
 const LAYOUT = { mild: 'mild layout', benchmark: 'benchmark layout', strong: 'strong layout' }
-const START: Record<Stage, { title: string; note: string }> = {
-  fresh: { title: 'Start with', note: 'The closest match in your bag for this length and volume.' },
-  transition: { title: 'Stay with', note: 'Same ball, on the line above.' },
-  burnt: { title: 'Switch to', note: 'The best fit from the balls you brought, now that there is less oil.' },
-}
 const range = (z: Zone) => `${z.from}-${z.to}`
 
 // How a pattern generally plays, which balls suit it, and where to throw the one picked.
@@ -58,7 +55,6 @@ export function HowToPlay({ sheet, picks, picked, line, ballSpeed, stage, onPick
   const zones = lineZones(line)
   const missing = [!profile?.hand && 'hand', !profile?.revRate && 'rev rate', !ballSpeed && 'ball speed'].filter(Boolean)
   const sorted = [picks.start, ...picks.weaker, ...picks.stronger, ...picks.extra, ...picks.rest].filter(Boolean).length
-  const list = (balls: Pick[]) => <BallList balls={balls} picked={picked} onPick={onPick} />
 
   return (
     <>
@@ -90,21 +86,22 @@ export function HowToPlay({ sheet, picks, picked, line, ballSpeed, stage, onPick
       </section>
 
       <section className="space-y-4">
-        <SectionTitle>Which ball</SectionTitle>
+        <SectionTitle>What to bring</SectionTitle>
         {picks.start ? (
           <>
             <Slots value={Math.min(slots, sorted)} max={sorted} onChange={onSlots} />
-            <Group {...(stage === 'fresh' ? START.fresh : picks.switched ? START.burnt : START.transition)}>{list([picks.start])}</Group>
-            {picks.weaker.length > 0 && (
-              <Group title="If it hooks too much" note="Move your feet 2 boards in and your target 1. Still too much? Go weaker.">{list(picks.weaker)}</Group>
+            {/* What to do with each one is in "Ball up, ball down"; this is only the bag */}
+            <BallList balls={[...broughtBalls(picks)].sort((a, b) => b.hook - a.hook)} picked={picked} onPick={onPick}
+              tagged={picks.start} tag={stage === 'fresh' || !picks.switched ? 'Starts' : 'Now'} />
+            {picks.rest.length > 0 && (
+              <details className="group">
+                <summary className="flex min-h-tap cursor-pointer list-none items-center justify-between rounded-xl bg-surface px-4 font-medium ring-1 ring-line [&::-webkit-details-marker]:hidden">
+                  Leave at home ({picks.rest.length})
+                  <Icon name="back" className="h-4 w-4 -rotate-90 text-accent transition group-open:rotate-90" />
+                </summary>
+                <div className="mt-2"><BallList balls={picks.rest} picked={picked} onPick={onPick} /></div>
+              </details>
             )}
-            {picks.stronger.length > 0 && (
-              <Group title="If it won't hook" note="Move your feet 2 boards out and your target 1. Still sliding? Go stronger.">{list(picks.stronger)}</Group>
-            )}
-            {picks.extra.length > 0 && (
-              <Group title="Fills the bag" note="The same kind as a ball above, or suits this oil least.">{list(picks.extra)}</Group>
-            )}
-            {picks.rest.length > 0 && <Group title="Leave at home" note="Strongest first.">{list(picks.rest)}</Group>}
           </>
         ) : (
           <Card className="p-4 text-sm text-muted">
@@ -195,18 +192,14 @@ function Fact({ value, children }: { value: string; children: ReactNode }) {
   )
 }
 
-function Group({ title, note, children }: { title: string; note: string; children: ReactNode }) {
-  return (
-    <div>
-      <h3 className="font-medium">{title}</h3>
-      <p className="mb-2 text-sm text-muted">{note}</p>
-      {children}
-    </div>
-  )
-}
-
 // Tap a ball to see where to play it on the lane.
-function BallList({ balls, picked, onPick }: { balls: Pick[]; picked: Pick | null; onPick: (ballId: string) => void }) {
+function BallList({ balls, picked, onPick, tagged, tag }: {
+  balls: Pick[]
+  picked: Pick | null
+  onPick: (ballId: string) => void
+  tagged?: Pick | null             // the one to throw, marked with the tag
+  tag?: string
+}) {
   const specs = useGameStore((s) => s.ballSpecs)
   return (
     <ul className="space-y-2">
@@ -217,7 +210,10 @@ function BallList({ balls, picked, onPick }: { balls: Pick[]; picked: Pick | nul
           <li key={ball.id}>
             <button type="button" aria-pressed={on} onClick={() => onPick(ball.id)}
               className={`min-h-tap w-full rounded-xl bg-surface px-4 py-2 text-left transition active:bg-raised ${on ? 'ring-2 ring-accent' : 'ring-1 ring-line'}`}>
-              <span className="block font-medium">{ballName(ball, specs)}</span>
+              <span className="flex items-center justify-between gap-3 font-medium">
+                {ballName(ball, specs)}
+                {p === tagged && <span className="rounded-full bg-accent px-2.5 py-0.5 text-xs font-semibold text-on-accent">{tag}</span>}
+              </span>
               <span className="block text-sm">{KIND[p.category.cover]} cover, {p.category.core} core</span>
               <span className="block text-sm text-muted">
                 {[
