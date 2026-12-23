@@ -1,5 +1,5 @@
-import type { Hand, Level, OilSheet } from '../types'
-import { boardVolumes, BOARDS } from './oil'
+import type { Hand, Level } from '../types'
+import { BOARDS } from './oil'
 
 // Where to play a pattern: general guidance from rules of thumb, not a simulation.
 // Every board here is counted from the bowler's own side (left for a lefty).
@@ -76,20 +76,5 @@ export function lineZones(line: Line): Zones {
   return { laydown: zone(line.laydown), arrows: zone(line.arrows), breakpoint: zone(line.breakpoint, Math.floor(POCKET)) }
 }
 
-export function shapeName(line: Line): 'Nearly straight' | 'Some angle' | 'Swing it out' {
-  const out = line.arrows - line.breakpoint
-  return out <= 2 ? 'Nearly straight' : out <= 5 ? 'Some angle' : 'Swing it out'
-}
-
 // A board counted from the bowler's side, as 1-39 from the left for drawing.
 export const boardAt = (board: number, hand: Hand) => (hand === 'left' ? board : BOARDS + 1 - board)
-
-// Where the oil falls away on the bowler's side: the first board with at least half of
-// what the middle gets. Null when there is no drop to warn about.
-export function oilEdge(sheet: OilSheet, hand: Hand): { board: number; inside: number; outside: number } | null {
-  const volumes = boardVolumes(sheet)
-  const mine = hand === 'left' ? volumes : [...volumes].reverse()
-  const first = mine.slice(0, 20).findIndex((v) => v > 0 && v >= mine[19] / 2)
-  if (first <= 0) return null
-  return { board: first + 1, inside: mine[first], outside: mine[first - 1] }
-}

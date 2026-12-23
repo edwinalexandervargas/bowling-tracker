@@ -1,7 +1,6 @@
 // How pros and coaches play patterns by length, in short paraphrase, each with its source.
-// Boards count from the bowler's own side. Two kinds, because neither has everything: recent
-// Tour events say what was thrown but not on which boards, and the pros who published their
-// boards did so in USBC's older "how to play" sheets for PBA Experience leagues.
+// Boards count from the bowler's own side. The boards are from USBC's "how to
+// play" sheets for PBA Experience leagues; the suggested lines are tested against them.
 export type ProPlay = {
   pattern: string
   feet: number
@@ -58,49 +57,6 @@ export const PRO_PLAYS: ProPlay[] = [
   },
 ]
 
-// What was thrown at recent Tour events. "lefty" marks two-handed left-handers.
-export type TourEvent = {
-  pattern: string
-  feet: number
-  event: string
-  year: number
-  thrown: { who: string; lefty?: true; ball: string }[]
-  source: { label: string; url: string }
-}
-
-const PLAYERS_2026 = {
-  event: 'PBA Players Championship', year: 2026,
-  source: { label: 'Bowling Life', url: 'https://bowlinglife.eu/brandon-bonta-300-winner-major-pba-players-championship-2026' },
-}
-
-export const TOUR_EVENTS: TourEvent[] = [
-  {
-    pattern: 'Cheetah', feet: 35, event: 'PBA Cheetah Championship', year: 2026,
-    thrown: [
-      { who: 'Matt Sanders, left-handed', ball: 'Urethane: 10 strikes in a row in a 283 semifinal.' },
-      { who: 'Spencer Robarge', lefty: true, ball: 'Urethane.' },
-      { who: 'Kris Prather', ball: 'Began the semifinal with reactive, went Brooklyn, then changed to urethane.' },
-    ],
-    source: { label: 'PBA', url: 'https://www.pba.com/2026/may/packy-hanrahan-wins-pba-cheetah-championship' },
-  },
-  {
-    pattern: 'Viper', feet: 37, ...PLAYERS_2026,
-    thrown: [
-      { who: 'Brandon Bonta, champion', ball: 'Urethane (!Q Tour 78/U).' },
-      { who: 'Spencer Robarge', lefty: true, ball: 'Urethane (Black Urethane).' },
-      { who: 'Jesper Svensson', lefty: true, ball: 'Urethane (!Q Tour 78/U).' },
-    ],
-  },
-  {
-    pattern: 'Badger', feet: 50, ...PLAYERS_2026,
-    thrown: [
-      { who: 'Brandon Bonta, champion', ball: 'Asymmetrical solid (Transformer), then a Storm Bionic hybrid as the lanes changed.' },
-      { who: 'Spencer Robarge', lefty: true, ball: 'Track Synthesis.' },
-      { who: 'Jesper Svensson', lefty: true, ball: 'Urethane (!Q Tour 78/U), the same ball he used on 37 ft.' },
-    ],
-  },
-]
-
 export type CoachTip = { tip: string; source: { label: string; url: string } }
 
 const GUIDE = { label: "Storm's lane play guide", url: 'https://www.stormbowling.com/page-building-7' }
@@ -115,10 +71,3 @@ export const FLAT_TIP: CoachTip = {
   tip: 'On a flat pattern, accuracy and speed control decide it.',
   source: { label: 'Bill Spigner, USBC gold coach, 2026', url: 'https://www.billspigner.com/tips' },
 }
-
-const closest = <T extends { feet: number }>(list: T[], feet: number): T =>
-  list.reduce((best, p) => (Math.abs(p.feet - feet) < Math.abs(best.feet - feet) ? p : best))
-
-// The published ones closest in length
-export const closestPlay = (feet: number): ProPlay => closest(PRO_PLAYS, feet)
-export const closestEvent = (feet: number): TourEvent => closest(TOUR_EVENTS, feet)

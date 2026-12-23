@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { Ball, BallSpec } from '../types'
 import type { BagBall } from './ballPicks'
 import { roundThree, roundTwo } from './fixtures'
-import { gamePlan, sameOilAround } from './gamePlan'
+import { gamePlan } from './gamePlan'
 
 const ball = (name: string, coverstock: string, surface: string, rg: number, differential: number, massBiasDiff?: number): BagBall => {
   const spec: BallSpec = { id: `s-${name}`, name, brand: 'Storm', coverstock, rg, differential, massBiasDiff }
@@ -52,13 +52,5 @@ describe('any bag', () => {
   })
   it('no plan without a ball that can be sorted', () => {
     expect(gamePlan(roundThree, 'left', bowler, [], 5)).toBeNull()
-  })
-})
-
-describe('sameOilAround', () => {
-  it('finds the boards that play like the target', () => {
-    expect(sameOilAround(roundThree, 19, 'left')).toEqual({ from: 11, to: 29 })
-    expect(sameOilAround(roundThree, 8, 'right')).toEqual({ from: 6, to: 10 })
-    expect(sameOilAround(roundTwo, 4, 'left')).toEqual({ from: 4, to: 4 })
   })
 })

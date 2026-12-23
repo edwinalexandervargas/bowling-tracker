@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { boardAt, lineZones, oilEdge, shapeName, suggestLine, type Line, type Stage } from './lines'
-import { roundThree } from './fixtures'
-import { closestEvent, closestPlay, coachTip, PRO_PLAYS } from './proPlays'
-import type { OilSheet } from '../types'
+import { boardAt, lineZones, suggestLine, type Line, type Stage } from './lines'
+import { coachTip, PRO_PLAYS } from './proPlays'
 
 describe('the breakpoint', () => {
   it('follows the rule of 31 on normal lengths', () => {
@@ -102,24 +100,6 @@ describe('boardAt', () => {
   })
 })
 
-describe('shapeName', () => {
-  const line = (arrows: number, breakpoint: number): Line => ({ laydown: 16, arrows, breakpoint, breakpointFeet: 40 })
-  it('by how far the ball travels out from the arrows', () => {
-    expect([line(16, 16), line(12, 9), line(17, 9)].map(shapeName)).toEqual(['Nearly straight', 'Some angle', 'Swing it out'])
-  })
-})
-
-describe('oilEdge', () => {
-  it('finds where the oil drops off outside', () => {
-    expect(oilEdge(roundThree, 'left')).toEqual({ board: 6, inside: 650, outside: 150 })
-    expect(oilEdge(roundThree, 'right')).toEqual({ board: 6, inside: 650, outside: 150 })
-  })
-  it('none when it is even from gutter to gutter', () => {
-    const flat: OilSheet = { perBoard: 50, forward: [{ left: 1, right: 39, loads: 4, from: 0, to: 40 }], reverse: [] }
-    expect(oilEdge(flat, 'left')).toBeNull()
-  })
-})
-
 describe('against the boards pros and coaches give', () => {
   const pro = (pattern: string) => PRO_PLAYS.find((p) => p.pattern === pattern)!
   const outside = (board: number, [from, to]: [number, number]) => Math.max(from - board, board - to, 0)
@@ -145,9 +125,7 @@ describe('against the boards pros and coaches give', () => {
     expect(at('transition')).toEqual(at('fresh'))
     expect(at('burnt').arrows).toBeGreaterThan(at('fresh').arrows)
   })
-  it('finds the published pattern closest in length, and the tip for it', () => {
-    expect([26, 38, 40, 50].map((ft) => closestPlay(ft).pattern)).toEqual(['Cheetah', 'Viper', 'Chameleon', 'Shark'])
-    expect([26, 38, 50].map((ft) => closestEvent(ft).pattern)).toEqual(['Cheetah', 'Viper', 'Badger'])
+  it('short, medium and long each get their own tip', () => {
     expect(new Set([30, 39, 50].map((ft) => coachTip(ft).tip)).size).toBe(3)
   })
 })

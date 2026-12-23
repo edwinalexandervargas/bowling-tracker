@@ -143,10 +143,6 @@ function PatternLane({ pattern }: { pattern: Pattern }) {
             )}
             <Card className="p-3">
               <LaneMap sheet={sheet} line={line ?? undefined} hand={hand} className="mx-auto block max-h-[80dvh] w-full max-w-sm" />
-              <p className="mt-2 text-center text-xs text-muted">
-                {stage !== 'fresh' && 'The oil is drawn as it was laid down, not how it looks now. '}
-                Darker blue is more oil for this pattern. Bars show microliters on each board, counted from the {hand ?? 'right'}.
-              </p>
             </Card>
             </div>
             <div className={`space-y-6 ${draft ? 'lg:col-start-2' : ''}`}>

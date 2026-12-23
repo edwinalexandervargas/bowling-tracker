@@ -4,8 +4,7 @@ import { useGameStore } from '../store/gameStore'
 import { ballName } from '../arsenal/ballLabel'
 import { formatLayout } from '../arsenal/formatLayout'
 import { coverOf, idealSpecs, matches, patternPlay, type IdealSpecs, type PatternPlay, type Pick, type Picks, type Strength } from '../oil/ballPicks'
-import { lineZones, oilEdge, shapeName, type Line, type Stage, type Zone } from '../oil/lines'
-import { closestEvent, closestPlay, coachTip, FLAT_TIP } from '../oil/proPlays'
+import { lineZones, type Line, type Stage, type Zone } from '../oil/lines'
 import type { Level, OilSheet } from '../types'
 import { Card, SectionTitle } from './ui'
 import { StatTile } from './StatTile'
@@ -56,7 +55,6 @@ export function HowToPlay({ sheet, picks, picked, line, ballSpeed, stage, onPick
   const specs = useGameStore((s) => s.ballSpecs)
   const hand = profile?.hand ?? 'right'
   const play = patternPlay(sheet, hand)
-  const edge = oilEdge(sheet, hand)
   const zones = lineZones(line)
   const missing = [!profile?.hand && 'hand', !profile?.revRate && 'rev rate', !ballSpeed && 'ball speed'].filter(Boolean)
   const sorted = [picks.start, ...picks.weaker, ...picks.stronger, ...picks.extra, ...picks.rest].filter(Boolean).length
@@ -83,10 +81,6 @@ export function HowToPlay({ sheet, picks, picked, line, ballSpeed, stage, onPick
           <StatTile label="Arrows" value={line.arrows} sub={`${range(zones.arrows)} is fine`} />
           <StatTile label="Breakpoint" value={line.breakpoint} sub={`${range(zones.breakpoint)} is fine`} />
         </div>
-        <p className="text-sm text-muted">
-          <span className="font-medium text-ink">{shapeName(line)}.</span> Boards are counted from your {hand} gutter, and the ball turns about {line.breakpointFeet} ft down. Laydown is where the ball touches the lane, so put your feet wherever gets it there. The exact boards are a starting point: adjust from what the ball does.
-          {edge && ` The oil drops off outside board ${edge.board}.`}
-        </p>
         {missing.length > 0 && (
           <p className="text-sm text-muted">
             Your {missing.join(', ')} {missing.length > 1 ? "aren't" : "isn't"} filled in, so this uses an average bowler there.{' '}
@@ -94,8 +88,6 @@ export function HowToPlay({ sheet, picks, picked, line, ballSpeed, stage, onPick
           </p>
         )}
       </section>
-
-      <ProCard feet={play.feet} flat={play.shape === 'flat'} />
 
       <section className="space-y-4">
         <SectionTitle>Which ball</SectionTitle>
@@ -125,9 +117,6 @@ export function HowToPlay({ sheet, picks, picked, line, ballSpeed, stage, onPick
             Not sorted, because the RG, differential or cover type (solid, hybrid, pearl or urethane) is missing: {picks.unknown.map((b) => ballName(b.ball, specs)).join(', ')}.
           </p>
         )}
-        <p className="text-xs text-muted">
-          A general guide: balls are grouped by cover, surface, RG, differential and layout, then matched to the oil. The later stages are rules of thumb: how lanes really break down depends on who is on the pair and the lane surface.
-        </p>
       </section>
     </>
   )
@@ -182,55 +171,6 @@ function SpecCard({ ideal, picked }: { ideal: IdealSpecs; picked: Pick | null })
     </section>
   )
 }
-
-// What people who play these for a living do on the closest published patterns.
-function ProCard({ feet, flat }: { feet: number; flat: boolean }) {
-  const event = closestEvent(feet)
-  const play = closestPlay(feet)
-  const tips = [coachTip(feet), ...(flat ? [FLAT_TIP] : [])]
-  const length = (p: { pattern: string; feet: number }) => {
-    const gap = Math.abs(p.feet - feet)
-    return `${p.pattern}, ${p.feet} ft${gap > 0 ? ` (${gap} ft ${p.feet < feet ? 'shorter' : 'longer'})` : ', the same length'}`
-  }
-  return (
-    <section>
-      <SectionTitle>What the pros do</SectionTitle>
-      <Card className="divide-y divide-line text-sm *:p-4">
-        <div>
-          <h3 className="font-medium">What they threw in {event.year}</h3>
-          <p className="mb-2 text-muted">{event.event}: {length(event)}</p>
-          <ul className="space-y-2">
-            {event.thrown.map((t) => (
-              <li key={t.who}>
-                <span className="block font-medium text-accent">{t.who}{t.lefty && ', two-handed lefty'}</span>
-                {t.ball}
-              </li>
-            ))}
-          </ul>
-        </div>
-        <div>
-          <h3 className="font-medium">Where they play</h3>
-          <p className="mb-2 text-muted">{play.who}, {play.year}: {length(play)}</p>
-          <p>{play.start} <span className="text-muted">Later:</span> {play.later}</p>
-        </div>
-        <div className="space-y-2">
-          <h3 className="font-medium">What coaches say</h3>
-          {tips.map((t) => <p key={t.tip}>{t.tip}</p>)}
-        </div>
-        <p className="text-xs text-muted">
-          Boards count from your side. Sources:{' '}
-          {[event.source, play.source, ...tips.map((t) => t.source)].map((s, i) => (
-            <span key={s.url}>{i > 0 && ', '}<Source {...s} /></span>
-          ))}.
-        </p>
-      </Card>
-    </section>
-  )
-}
-
-const Source = ({ label, url }: { label: string; url: string }) => (
-  <a href={url} target="_blank" rel="noreferrer" className="underline underline-offset-4 hover:text-ink">{label}</a>
-)
 
 function Slots({ value, max, onChange }: { value: number; max: number; onChange: (value: number) => void }) {
   const button = 'flex h-tap w-tap items-center justify-center rounded-lg bg-raised text-xl font-medium disabled:opacity-40'
