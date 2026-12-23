@@ -1,41 +1,45 @@
-import type { Hand, OilSheet } from '../types'
-import { pickBalls, patternPlay, type BagBall, type PatternPlay, type Pick } from './ballPicks'
-import { suggestLine, type Bowler, type Line, type Stage } from './lines'
-import { oilLength } from './oil'
+import type { Pick, Picks } from './ballPicks'
+import { coverOf, gritOf } from './ballPicks'
+import { ballStrength, type Shape } from '../arsenal/strength'
 
-// The night in order, from everything the lane screen works out: the ball and line to start
-// with, then what to do about each thing the ball can start doing. Each step answers what
-// the bowler sees, because nobody can tell in advance which game it will happen in.
-export type StepKind = 'start' | 'move' | 'change' | 'burnt' | 'stronger'
-export type PlanStep = { kind: StepKind; stage: Stage; pick: Pick; line: Line; sameBall: boolean }
-export type GamePlan = {
-  steps: PlanStep[]
-  play: PatternPlay
-}
+// What the ball can be doing wrong, and which ball in the bag answers it. Worked out from
+// the ball in hand, so it still holds after a change.
+// - Hooking early asks for a weaker ball: USBC.
+// - Running out before the pins looks like too little ball but is too much: go cleaner, not
+//   stronger (National Bowling Academy).
+// - A jumpy or uneven reaction asks for a smoother shape rather than less hook alone.
+export type Sign = 'early' | 'sharp' | 'uneven' | 'quits' | 'slides'
+export const SIGNS: Sign[] = ['early', 'sharp', 'uneven', 'quits', 'slides']
+export type Answer = { sign: Sign; to: Pick | null; way: 'down' | 'up' | null }
 
-export function gamePlan(sheet: OilSheet, hand: Hand, bowler: Bowler, bag: BagBall[], slots?: number): GamePlan | null {
-  const at = (stage: Stage) => pickBalls(sheet, hand, bowler, bag, slots, stage)
-  const fresh = at('fresh')
-  if (!fresh.start) return null
+const SHARPNESS: Record<Shape, number> = { smooth: 0, medium: 1, sharp: 2 }
+const sharpness = (p: Pick) => SHARPNESS[ballStrength(p.bag.ball, p.bag.spec)?.shape ?? 'medium']
 
-  const step = (kind: StepKind, stage: Stage, pick: Pick): PlanStep => ({
-    kind, stage, pick,
-    line: suggestLine(oilLength(sheet), bowler, pick.hook, stage),
-    sameBall: pick.bag === fresh.start!.bag,
-  })
-  const steps = [step('start', 'fresh', fresh.start)]
-  // Nothing to say when a step is what the bowler is already doing
-  const add = (next: PlanStep) => {
-    const last = steps[steps.length - 1]
-    const same = last.pick.bag === next.pick.bag && last.line.arrows === next.line.arrows && last.line.laydown === next.line.laydown
-    if (!same) steps.push(next)
+export const broughtBalls = (p: Picks): Pick[] => [...(p.start ? [p.start] : []), ...p.weaker, ...p.stronger, ...p.extra]
+
+export function answersFor(inHand: Pick, brought: Pick[]): Answer[] {
+  const others = brought.filter((p) => p.bag.ball.id !== inHand.bag.ball.id)
+  const milder = others.filter((p) => p.hook < inHand.hook)
+  const stronger = others.filter((p) => p.hook > inHand.hook)
+  // The smallest step that does it: a bigger one skips a ball that might have been right
+  const nearest = (balls: Pick[]): Pick | null =>
+    [...balls].sort((a, b) => Math.abs(a.hook - inHand.hook) - Math.abs(b.hook - inHand.hook))[0] ?? null
+
+  const smoother = nearest(milder.filter((p) => sharpness(p) <= Math.min(sharpness(inHand), SHARPNESS.smooth)))
+  // Urethane that quits needs a ball that saves something for the end, so that one goes up
+  // Clean through the front: not a solid, and not sanded rough either
+  const isClean = (p: Pick) => ['pearl', 'hybrid'].includes(coverOf(p.bag) ?? '') && (gritOf(p.bag.ball.surface) ?? 3000) >= 2000
+  const cleaner = coverOf(inHand.bag) === 'urethane' ? nearest(stronger.filter(isClean)) : nearest(milder.filter(isClean))
+
+  const to: Record<Sign, Pick | null> = {
+    early: nearest(milder),
+    sharp: smoother ?? nearest(milder),
+    uneven: smoother,
+    quits: cleaner,
+    slides: nearest(stronger),
   }
-
-  const transition = at('transition')
-  add(step('move', 'transition', transition.start!))
-  if (transition.weaker[0]) add(step('change', 'transition', transition.weaker[0]))
-  add(step('burnt', 'burnt', at('burnt').start!))
-  if (fresh.stronger[0]) add(step('stronger', 'fresh', fresh.stronger[0]))
-
-  return { steps, play: patternPlay(sheet, hand) }
+  return SIGNS.map((sign) => {
+    const pick = to[sign]
+    return { sign, to: pick, way: pick && (pick.hook < inHand.hook ? 'down' : 'up') }
+  })
 }

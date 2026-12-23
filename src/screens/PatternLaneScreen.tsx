@@ -11,7 +11,7 @@ import { Card, Page, Segmented } from '../components/ui'
 import { primaryButton, secondaryButton, textButton } from '../components/styles'
 import { suggestLine, type Stage } from '../oil/lines'
 import { pickBalls } from '../oil/ballPicks'
-import { gamePlan } from '../oil/gamePlan'
+import { broughtBalls } from '../oil/gamePlan'
 import { loadBallsTaken, saveBallsTaken } from '../oil/ballsTaken'
 import { oilLength, oilTotals, outsideRatio, sheetWarnings } from '../oil/oil'
 import { emptyDraft, oilToDraft, validateOilDraft, type OilDraft, type OilErrors } from '../oil/oilDraft'
@@ -66,10 +66,6 @@ function PatternLane({ pattern }: { pattern: Pattern }) {
   const picks = useMemo(
     () => (draft || !sheet ? null : pickBalls(sheet, hand ?? 'right', { revRate, ballSpeed }, bag, slots, stage)),
     [draft, sheet, hand, revRate, ballSpeed, bag, slots, stage],
-  )
-  const plan = useMemo(
-    () => (draft || !sheet ? null : gamePlan(sheet, hand ?? 'right', { revRate, ballSpeed }, bag, slots)),
-    [draft, sheet, hand, revRate, ballSpeed, bag, slots],
   )
   const picked = picks && ([picks.start, ...picks.weaker, ...picks.stronger, ...picks.extra, ...picks.rest].find((p) => p?.bag.ball.id === pickedId) ?? picks.start)
   const line = picks && sheet ? suggestLine(oilLength(sheet), { revRate: profile?.revRate, ballSpeed }, picked?.hook, stage) : null
@@ -146,8 +142,8 @@ function PatternLane({ pattern }: { pattern: Pattern }) {
             </Card>
             </div>
             <div className={`space-y-6 ${draft ? 'lg:col-start-2' : ''}`}>
-              {plan && <GamePlanCard plan={plan} isShown={(s) => s.stage === stage && s.pick.bag.ball.id === picked?.bag.ball.id}
-                onShow={(s) => { setStage(s.stage); setPickedId(s.pick.bag.ball.id) }} />}
+              {picks && <GamePlanCard sheet={sheet} inHand={picked} brought={broughtBalls(picks)} onPick={setPickedId}
+                lineFor={(p) => suggestLine(oilLength(sheet), { revRate, ballSpeed }, p.hook, stage)} />}
               {picks && line && <HowToPlay sheet={sheet} picks={picks} picked={picked} line={line} ballSpeed={ballSpeed} stage={stage} onPick={setPickedId}
                 slots={slots} onSlots={(n) => { setSlots(n); saveBallsTaken(n) }} />}
               <Totals sheet={sheet} />

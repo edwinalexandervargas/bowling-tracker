@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import type { Ball, BallSpec } from '../types'
-import type { BagBall } from './ballPicks'
+import type { Ball, BallSpec, OilSheet } from '../types'
+import { pickBalls, type BagBall } from './ballPicks'
 import { roundThree, roundTwo } from './fixtures'
-import { gamePlan } from './gamePlan'
+import { answersFor, broughtBalls } from './gamePlan'
 
 const ball = (name: string, coverstock: string, surface: string, rg: number, differential: number, massBiasDiff?: number): BagBall => {
   const spec: BallSpec = { id: `s-${name}`, name, brand: 'Storm', coverstock, rg, differential, massBiasDiff }
@@ -18,39 +18,42 @@ const bag = [
   ball('Ion Pro Pearl', 'NRG Pearl', '2000', 2.47, 0.035, 0.014),
   ball('Ion Max', 'NRG Solid', '2000', 2.47, 0.055, 0.014),
 ]
-const bowler = { revRate: 'high', ballSpeed: 'low' } as const
-const plan = (sheet: typeof roundThree, balls = bag) => gamePlan(sheet, 'left', bowler, balls, 5)!
-const told = (p: ReturnType<typeof plan>) => p.steps.map((s) => `${s.kind}: ${s.pick.bag.ball.id}`)
+const answers = (sheet: OilSheet, inHand: string, slots = 5) => {
+  const brought = broughtBalls(pickBalls(sheet, 'left', { revRate: 'high', ballSpeed: 'low' }, bag, slots))
+  const hand = brought.find((p) => p.bag.ball.id === inHand)!
+  return Object.fromEntries(answersFor(hand, brought).map((a) => [a.sign, a.to && `${a.way} to ${a.to.bag.ball.id}`]))
+}
 
-describe('the plan for a long pattern', () => {
-  it('start, move, ball down, burnt, and what to do if it never hooks', () => {
-    expect(told(plan(roundThree))).toEqual(['start: Ion Pro Solid', 'move: Ion Pro Solid', 'change: Bionic', 'burnt: Ion Pro Pearl', 'stronger: Ion Max'])
+describe('on long oil', () => {
+  it('from the starting ball: down when it hooks too much, up when it slides', () => {
+    expect(answers(roundThree, 'Ion Pro Solid')).toEqual({
+      early: 'down to Bionic', sharp: 'down to Concept', uneven: 'down to Concept', quits: 'down to Bionic', slides: 'up to Ion Max',
+    })
   })
-  it('the first move is in, with the same ball', () => {
-    const [start, move] = plan(roundThree).steps
-    expect(move.sameBall).toBe(true)
-    expect(move.line.laydown).toBeGreaterThan(start.line.laydown)
+  it('follows the ball in hand after a change', () => {
+    expect(answers(roundThree, 'Bionic')).toEqual({
+      early: 'down to Concept', sharp: 'down to Concept', uneven: 'down to Concept', quits: 'down to Ion Pro Pearl', slides: 'up to Ion Pro Solid',
+    })
+  })
+  it('the strongest has nothing above it, the mildest nothing below', () => {
+    expect(answers(roundThree, 'Ion Max').slides).toBeNull()
+    expect(answers(roundThree, 'Ion Pro Pearl')).toMatchObject({ early: null, sharp: null, uneven: null, quits: null })
   })
 })
 
-describe('the plan for a short one', () => {
-  it('skips steps that change nothing: the urethane stays in the same spot', () => {
-    expect(told(plan(roundTwo))).toEqual(['start: Pitch Black 78', 'burnt: Pitch Black 78', 'stronger: Alert'])
+describe('on short oil', () => {
+  it('urethane that slides goes up a step, and one that quits goes to a cleaner reactive', () => {
+    expect(answers(roundTwo, 'Pitch Black 78')).toEqual({ early: null, sharp: null, uneven: null, slides: 'up to Alert', quits: 'up to Bionic' })
   })
 })
 
-describe('any bag', () => {
-  it('only uses balls that came along, and never repeats a step', () => {
-    for (const sheet of [roundTwo, roundThree]) {
-      for (let n = 1; n <= bag.length; n++) {
-        const p = plan(sheet, bag.slice(0, n))
-        expect(p.steps[0].kind).toBe('start')
-        const keys = p.steps.map((s) => `${s.pick.bag.ball.id}/${s.line.laydown}/${s.line.arrows}`)
-        keys.slice(1).forEach((k, i) => expect(k).not.toBe(keys[i]))
+it('never sends anyone to the ball in hand or to one left at home', () => {
+  for (const sheet of [roundTwo, roundThree]) {
+    for (const slots of [1, 3, 5, 7]) {
+      const brought = broughtBalls(pickBalls(sheet, 'left', {}, bag, slots))
+      for (const hand of brought) for (const { to } of answersFor(hand, brought)) {
+        if (to) { expect(to.bag).not.toBe(hand.bag); expect(brought).toContain(to) }
       }
     }
-  })
-  it('no plan without a ball that can be sorted', () => {
-    expect(gamePlan(roundThree, 'left', bowler, [], 5)).toBeNull()
-  })
+  }
 })

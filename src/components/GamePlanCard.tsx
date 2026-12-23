@@ -1,37 +1,34 @@
 import { useGameStore } from '../store/gameStore'
 import { ballName } from '../arsenal/ballLabel'
-import type { GamePlan, PlanStep, StepKind } from '../oil/gamePlan'
+import { patternPlay, type Pick } from '../oil/ballPicks'
+import { answersFor, type Sign } from '../oil/gamePlan'
+import type { Line } from '../oil/lines'
 import { coachTip, FLAT_TIP } from '../oil/proPlays'
+import type { OilSheet } from '../types'
 import { Card, SectionTitle } from './ui'
 
-// What the bowler sees, which is when the step applies
-const WHEN: Record<StepKind, string> = {
-  start: 'First shot',
-  move: 'When it starts hooking early or going high',
-  change: 'When moving in isn’t enough',
-  burnt: 'When the front is dry and it quits before the pins',
-  stronger: 'If it slides and never hooks',
-}
-const boards = (n: number) => `${n} board${n === 1 ? '' : 's'}`
-function moveText(step: PlanStep, start: PlanStep): string {
-  const feet = step.line.laydown - start.line.laydown
-  const eyes = step.line.arrows - start.line.arrows
-  if (feet === 0 && eyes === 0) return 'Same spot as your first shot'
-  const part = (what: string, n: number) => (n === 0 ? `same ${what}` : `${what} ${boards(Math.abs(n))} ${n > 0 ? 'in' : 'out'}`)
-  const text = `${part('feet', feet)}, ${part('target', eyes)}`
-  return `${text[0].toUpperCase()}${text.slice(1)} from your first shot`
+const SIGN: Record<Sign, { see: string; move: string }> = {
+  early: { see: 'Hooks early or goes high', move: 'Feet 2 in, target 1 in' },
+  sharp: { see: 'Turns too hard or crosses over', move: 'Feet 2 in, target 2 in' },
+  uneven: { see: 'One shot jumps, the next one slides', move: 'Moving rarely fixes this one' },
+  quits: { see: 'Hooks early, then dies before the pins', move: 'Feet 2 in, target 1 in, a little more speed' },
+  slides: { see: 'Slides, or hits light', move: 'Feet 2 out, target 1 out, or a little less speed' },
 }
 
-// The whole night on one card. Tapping a step draws it on the lane.
-export function GamePlanCard({ plan, isShown, onShow }: {
-  plan: GamePlan
-  isShown: (step: PlanStep) => boolean
-  onShow: (step: PlanStep) => void
+// The general idea for the pattern, then what to do about each thing the ball can do. The
+// answers follow the ball in hand: change balls and they are worked out again.
+export function GamePlanCard({ sheet, inHand, brought, onPick, lineFor }: {
+  sheet: OilSheet
+  inHand: Pick | null
+  brought: Pick[]
+  onPick: (ballId: string) => void
+  lineFor: (pick: Pick) => Line
 }) {
+  const hand = useGameStore((s) => s.profile?.hand) ?? 'right'
   const specs = useGameStore((s) => s.ballSpecs)
-  const { steps, play } = plan
-  const start = steps[0]
-  const shown = steps.findIndex(isShown)
+  const play = patternPlay(sheet, hand)
+  const name = (p: Pick) => ballName(p.bag.ball, specs)
+
   return (
     <>
       <section>
@@ -41,29 +38,43 @@ export function GamePlanCard({ plan, isShown, onShow }: {
           {play.shape === 'flat' && <p>{FLAT_TIP.tip}</p>}
         </Card>
       </section>
-      <section>
-        <SectionTitle action={<span className="text-xs text-muted">Laydown / arrows / breakpoint</span>}>Step by step</SectionTitle>
-        <ol className="space-y-2">
-          {steps.map((step, i) => (
-            <li key={step.kind}>
-              <button type="button" aria-pressed={i === shown} onClick={() => onShow(step)}
-                className={`w-full rounded-xl bg-surface px-4 py-3 text-left transition active:bg-raised ${i === shown ? 'ring-2 ring-accent' : 'ring-1 ring-line'}`}>
-                <span className="block text-sm text-muted">{WHEN[step.kind]}</span>
-                <span className="mt-0.5 flex items-baseline justify-between gap-3">
-                  <span className="font-semibold">
-                    {i > 0 && (step.sameBall ? 'Keep the ' : 'Change to the ')}{ballName(step.pick.bag.ball, specs)}
-                  </span>
-                  <span className="num shrink-0 text-lg font-semibold text-accent">
-                    <span className="sr-only">Laydown, arrows, breakpoint: </span>
-                    {step.line.laydown} / {step.line.arrows} / {step.line.breakpoint}
-                  </span>
-                </span>
-                {i > 0 && <span className="block text-sm text-muted">{moveText(step, start)}</span>}
-              </button>
-            </li>
-          ))}
-        </ol>
-      </section>
+
+      {inHand && (
+        <section>
+          <SectionTitle>Ball up, ball down</SectionTitle>
+          <Card className="divide-y divide-line">
+            <div className="flex items-baseline justify-between gap-3 p-4" aria-live="polite">
+              <p><span className="block text-sm text-muted">In your hand</span><span className="font-semibold">{name(inHand)}</span></p>
+              <LineNumbers line={lineFor(inHand)} />
+            </div>
+            {answersFor(inHand, brought).map(({ sign, to, way }) => (
+              <div key={sign} className="space-y-2 p-4">
+                <p className="font-medium">{SIGN[sign].see}</p>
+                <p className="text-sm text-muted">{SIGN[sign].move}</p>
+                {to ? (
+                  <button type="button" onClick={() => onPick(to.bag.ball.id)}
+                    className="flex min-h-tap w-full items-center justify-between gap-3 rounded-lg bg-raised px-3 text-left text-sm transition active:bg-line">
+                    <span>
+                      <span className="text-accent"><span aria-hidden="true">{way === 'down' ? '↓' : '↑'} </span>Ball {way} to </span>
+                      <span className="font-semibold">{name(to)}</span>
+                    </span>
+                    <LineNumbers line={lineFor(to)} />
+                  </button>
+                ) : (
+                  <p className="text-sm text-muted">{sign === 'uneven' ? 'You’re on the smoothest ball for it. Hit the same board at the same speed.' : 'No ball you’re bringing does this better, so make the move.'}</p>
+                )}
+              </div>
+            ))}
+          </Card>
+        </section>
+      )}
     </>
   )
 }
+
+const LineNumbers = ({ line }: { line: Line }) => (
+  <span className="num shrink-0 font-semibold text-accent" title="Laydown / arrows / breakpoint">
+    <span className="sr-only">Laydown, arrows, breakpoint: </span>
+    {line.laydown} / {line.arrows} / {line.breakpoint}
+  </span>
+)
