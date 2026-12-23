@@ -70,12 +70,12 @@ export function HowToPlay({ sheet, picks, picked, line, ballSpeed, stage, onPick
       <section className="space-y-3">
         <SectionTitle>{picked ? `Where to play the ${ballName(picked.bag.ball, specs)}` : 'Where to play'}</SectionTitle>
         <div className="grid grid-cols-3 gap-2" aria-live="polite">
-          <StatTile label="Laydown" value={range(zones.laydown)} />
-          <StatTile label="Arrows" value={range(zones.arrows)} />
-          <StatTile label="Breakpoint" value={range(zones.breakpoint)} />
+          <StatTile label="Laydown" value={line.laydown} sub={`${range(zones.laydown)} is fine`} />
+          <StatTile label="Arrows" value={line.arrows} sub={`${range(zones.arrows)} is fine`} />
+          <StatTile label="Breakpoint" value={line.breakpoint} sub={`${range(zones.breakpoint)} is fine`} />
         </div>
         <p className="text-sm text-muted">
-          <span className="font-medium text-ink">{shapeName(line)}.</span> Laydown is where the ball touches the lane, so put your feet wherever gets it there.
+          <span className="font-medium text-ink">{shapeName(line)}.</span> Boards are counted from your {hand} gutter, and the ball turns about {line.breakpointFeet} ft down. Laydown is where the ball touches the lane, so put your feet wherever gets it there. The exact boards are a starting point: adjust from what the ball does.
           {edge && ` The oil drops off outside board ${edge.board}.`}
         </p>
         {missing.length > 0 && (

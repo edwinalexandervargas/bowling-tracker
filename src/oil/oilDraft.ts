@@ -37,7 +37,8 @@ function readRow(row: RowDraft): OilLoad | string {
   const to = toNumber(row.to)
   if (Number.isNaN(from) || Number.isNaN(to)) return 'From and To are numbers of feet, like 9.1.'
   if (!(from >= 0 && from <= LANE_FEET && to >= 0 && to <= LANE_FEET)) return `Distances are 0 to ${LANE_FEET} ft.`
-  if (from === to) return 'Start and end distance are the same.'
+  // Oil can go down at the foul line before the machine moves; a sheet prints that as 0 to 0
+  if (from === to && !(from === 0 && loads > 0)) return 'Start and end distance are the same.'
   return { left, right, loads, from, to }
 }
 

@@ -47,31 +47,33 @@ export function outsideRatio(sheet: OilSheet, side: 'left' | 'right'): number | 
 
 export const oilLength = (sheet: OilSheet): number => Math.max(0, ...passes(sheet).flatMap((l) => [l.from, l.to]))
 
-export type LaneArea = { left: number; right: number; near: number; far: number; strength: number }
+export type LaneArea = { left: number; right: number; near: number; far: number; strength: number; thins: boolean }
 
-// Loads per foot that count as the strongest shade: about what goes down at the foul line.
-const FULL_STRENGTH = 0.8
-
-// What to paint, back to front: the thin film the buffer drags along, then every pass that
-// carries oil. Overlapping areas add up, like the oil does. strength is 0 (film) to 1.
+// What to paint, back to front: a thin film over the whole pattern, then every load.
+// Drawn the way a pattern sheet draws it: the brushes carry oil on past where it drops, so
+// forward oil runs to the end of the pattern, thinning out, and reverse oil runs back to the
+// foul line. Overlapping areas add up, like the oil does. strength is a load's share of the
+// fullest board, so a light pattern can be read as easily as a heavy one.
 export function laneAreas(sheet: OilSheet): LaneArea[] {
   const all = passes(sheet)
   if (all.length === 0) return []
+  const length = oilLength(sheet)
   const film: LaneArea = {
     left: Math.min(...all.map((l) => l.left)),
     right: Math.max(...all.map((l) => l.right)),
     near: 0,
-    far: oilLength(sheet),
+    far: length,
     strength: 0,
+    thins: false,
   }
-  const oiled = all
-    .filter((l) => l.loads > 0)
-    .map((l) => {
-      const near = Math.min(l.from, l.to)
-      const far = Math.max(l.from, l.to)
-      return { left: l.left, right: l.right, near, far, strength: Math.min(1, l.loads / (far - near) / FULL_STRENGTH) }
-    })
-  return [film, ...oiled]
+  const fullest = Math.max(...boardVolumes(sheet)) / sheet.perBoard
+  const paint = (loads: OilLoad[], reach: (l: OilLoad) => { near: number; far: number; thins: boolean }) =>
+    loads.filter((l) => l.loads > 0).map((l) => ({ left: l.left, right: l.right, strength: l.loads / fullest, ...reach(l) }))
+  return [
+    film,
+    ...paint(sheet.forward, (l) => ({ near: l.from, far: length, thins: true })),
+    ...paint(sheet.reverse, (l) => ({ near: 0, far: l.from, thins: false })),
+  ]
 }
 
 // Sheets round their totals, and people round when they type them.

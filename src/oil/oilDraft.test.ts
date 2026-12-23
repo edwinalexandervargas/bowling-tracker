@@ -1,12 +1,21 @@
 import { describe, expect, it } from 'vitest'
 import { emptyRow, mirrorBoard, nextRow, oilToDraft, validateOilDraft } from './oilDraft'
-import { roundThree } from './fixtures'
+import { roundThree, roundTwo } from './fixtures'
 
 const row = (start: string, stop: string, loads: string, from: string, to: string) => ({ start, stop, loads, from, to })
 
 describe('validateOilDraft', () => {
   it('a saved sheet survives the trip through the form', () => {
     expect(validateOilDraft(oilToDraft(roundThree))).toEqual({ ok: true, value: roundThree })
+  })
+
+  it('oil can go down at the foul line before the machine moves', () => {
+    expect(validateOilDraft(oilToDraft(roundTwo))).toEqual({ ok: true, value: roundTwo })
+  })
+
+  it('but a buffing row, or one further down, has to cover some distance', () => {
+    const only = (r: ReturnType<typeof row>) => validateOilDraft({ perBoard: '35', forward: [r], reverse: [] }).ok
+    expect([only(row('2L', '2R', '0', '0', '0')), only(row('2L', '2R', '1', '5', '5'))]).toEqual([false, false])
   })
 
   it('skips rows left completely blank', () => {
