@@ -19,9 +19,9 @@ const clamp = (n: number, min: number, max: number) => Math.max(min, Math.min(ma
 const outOf100 = (grade: number) => Math.round(grade * 20)
 
 function surfaceStep(surface: string): number {
-  if (isPolished(surface)) return -0.25
+  if (isPolished(surface)) return -0.5
   const grit = gritOf(surface) ?? 3000
-  return grit <= 1000 ? 0.25 : grit <= 2000 ? 0.125 : grit < 4000 ? 0 : -0.125
+  return grit <= 1000 ? 0.5 : grit <= 2000 ? 0.25 : grit < 4000 ? 0 : -0.125
 }
 
 // A pearl or a shiny surface saves its move for the end; a dull solid or a core with little

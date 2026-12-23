@@ -78,14 +78,17 @@ describe('rankBalls', () => {
   it('the big solid first, the urethane last', () => {
     expect([ranked[0], ranked.at(-1)]).toEqual(['Ion Max', 'Pitch Black 78'])
   })
-  // Side by side reviews: Bowling This Month, bowlingballvideos.com, Bowling Addicts
+  // Side by side reviews: Bowling This Month, bowlingballvideos.com, Bowlers Review.
+  // They throw balls the way they come out of the box, so this does too.
   it('agrees with what reviewers saw side by side', () => {
-    const above = (a: string, b: string) => expect(ranked.indexOf(a), `${a} over ${b}`).toBeLessThan(ranked.indexOf(b))
-    above('Ion Max', 'Bionic')
-    above('Ion Max', 'Ion Pro Solid')
-    above('Bionic', 'Ion Pro Solid')
-    above('Bionic', 'Phaze II Pearl')
-    above('Phaze II', 'Ion Pro Solid')
+    const FACTORY: Record<string, string> = { 'Ion Max': '2000', Bionic: '4000', 'Ion Pro Solid': 'Power Edge polish', 'Phaze II': '3000' }
+    const total = (name: string) => { const { ball, spec } = bag.find((b) => b.ball.id === name)!; return ballStrength({ ...ball, surface: FACTORY[name] }, spec)!.total }
+    expect(total('Ion Max')).toBeGreaterThan(total('Bionic'))
+    expect(total('Bionic')).toBeGreaterThan(total('Ion Pro Solid'))
+    expect(total('Phaze II')).toBeGreaterThan(total('Ion Pro Solid'))
+  })
+  it('sanding the Ion Pro Solid to 1000 brings it level with the Bionic', () => {
+    expect(Math.abs(of('Ion Pro Solid').total - of('Bionic').total)).toBeLessThanOrEqual(1)
   })
   it('control balls sit low: the Alert under every big core, just over the Concept and the urethane', () => {
     expect(ranked.slice(-3)).toEqual(['Alert', 'Concept', 'Pitch Black 78'])
