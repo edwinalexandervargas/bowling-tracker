@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Ball, BallSpec, OilSheet } from '../types'
-import { categorize, coverOf, patternPlay, pickBalls, type BagBall } from './ballPicks'
+import { categorize, coverOf, idealSpecs, matches, patternPlay, pickBalls, type BagBall } from './ballPicks'
 import { roundThree } from './fixtures'
 import type { Stage } from './lines'
 
@@ -67,7 +67,7 @@ describe('categorize', () => {
   it('sorts a real bag', () => {
     const kinds = bag.map((b) => { const c = categorize(b)!; return `${b.spec!.name}: ${c.cover}/${c.core}` })
     expect(kinds).toEqual([
-      'Concept: medium/weak', 'Bionic: medium/strong', 'Alert: strong/medium', 'Pitch Black 78: weak/weak', 'Phaze II: strong/strong',
+      'Concept: strong/weak', 'Bionic: medium/strong', 'Alert: medium/medium', 'Pitch Black 78: weak/weak', 'Phaze II: strong/strong',
       'Ion Pro Solid: strong/medium', 'Ion Pro Pearl: medium/medium', 'Ion Max Pearl: medium/strong', 'Ion Max: strong/strong', 'Phaze II Pearl: medium/strong',
     ])
   })
@@ -195,6 +195,12 @@ describe('as the oil breaks down', () => {
   it('says when it is time to change balls, and when there is nothing to change to', () => {
     expect([at('fresh'), at('transition'), at('burnt'), at('burnt', 1)].map((p) => p.switched)).toEqual([false, false, true, false])
   })
+  it('burnt never goes to a stronger ball', () => {
+    for (const s of [sheet(40, 5, 4), sheet(40, 8, 9), sheet(40, 10, 13), sheet(45, 8, 9), roundThree]) {
+      const hook = (stage: Stage) => { const c = categorize(at(stage, 5, s).start!.bag)!; return { weak: 1, medium: 2, strong: 3 }[c.cover] * 1.5 + c.coreValue }
+      expect(hook('burnt')).toBeLessThanOrEqual(hook('fresh'))
+    }
+  })
   it('with one ball there is nothing to change to', () => {
     expect(at('burnt', 1).start!.bag).toBe(at('fresh', 1).start!.bag)
   })
@@ -204,6 +210,9 @@ describe('as the oil breaks down', () => {
 })
 
 describe('against what the 2026 Tour threw', () => {
+  it('medium oil at 40 ft: the Alert, the control ball reviewers call a benchmark', () => {
+    expect(names([pick(sheet(40, 8, 9)).start!])).toEqual(['Alert'])
+  })
   it('37 ft and under: urethane', () => {
     for (const ft of [35, 37]) expect(names([pick(sheet(ft, 8)).start!]), String(ft)).toEqual(['Pitch Black 78'])
   })
@@ -211,5 +220,66 @@ describe('against what the 2026 Tour threw', () => {
     const { start, weaker } = pick(roundThree, 5, { revRate: 'high', ballSpeed: 'low' })
     expect([coverOf(start!.bag), start!.category.asymmetrical]).toEqual(['solid', true])
     expect(names(weaker)[0]).toBe('Bionic')
+  })
+})
+
+describe('the specs a pattern calls for', () => {
+  // The same 42 ft pattern with more and more oil: about 16, 24 and 31 mL
+  const light = sheet(42, 6, 5), medium = sheet(42, 8, 9), heavy = sheet(42, 10, 12)
+  const ideal = (s: OilSheet, bowler = {}) => idealSpecs(patternPlay(s, 'left'), bowler)
+
+  it('more oil calls for more hook: stronger cover, lower RG, higher differential', () => {
+    expect([light, medium, heavy].map((s) => ideal(s).cover)).toEqual(['weak', 'medium', 'strong'])
+    expect([light, medium, heavy].map((s) => ideal(s).differential)).toEqual(['low', 'medium', 'high'])
+    expect([light, medium, heavy].map((s) => ideal(s).rg)).toEqual(['high', 'medium', 'low'])
+  })
+  it('and the ball it starts with gets stronger too', () => {
+    const hook = (s: OilSheet) => { const c = categorize(pick(s).start!.bag)!; return { weak: 1, medium: 2, strong: 3 }[c.cover] * 1.5 + c.coreValue }
+    expect(hook(medium)).toBeGreaterThan(hook(light))
+    expect(hook(heavy)).toBeGreaterThan(hook(medium))
+  })
+  it('light oil on a medium length can take urethane too, long oil never', () => {
+    expect(names([pick(light).start!])).toEqual(['Pitch Black 78'])
+    expect(coverOf(pick(sheet(46, 6, 5)).start!.bag)).not.toBe('urethane')
+  })
+  it('30 mL and up asks for the strongest, even with a lot of hand', () => {
+    const bowler = { revRate: 'high', ballSpeed: 'low' } as const
+    expect(ideal(heavy, bowler)).toMatchObject({ cover: 'strong', rg: 'low', differential: 'high' })
+    expect(names([pick(heavy, 5, bowler).start!])).toEqual(['Ion Max'])
+  })
+  it('short oil asks for urethane, whatever the volume', () => {
+    expect([ideal(sheet(35, 5)).urethane, ideal(sheet(35, 16)).urethane, ideal(medium).urethane]).toEqual([true, true, false])
+  })
+  it('one mL more never flips the ideal by more than a step', () => {
+    const level = { weak: 1, medium: 2, strong: 3 }
+    for (let loads = 1; loads < 20; loads++) {
+      expect(Math.abs(level[ideal(sheet(42, loads + 1)).cover] - level[ideal(sheet(42, loads)).cover])).toBeLessThanOrEqual(1)
+    }
+  })
+  it('a pattern between two strengths accepts both', () => {
+    const ideal3 = ideal(roundThree, { revRate: 'high', ballSpeed: 'low' })
+    expect(ideal3.covers).toEqual(['medium', 'strong'])
+    expect(matches(ionProSolid, ideal3)).toEqual({ cover: true, rg: true, differential: true, core: true })
+  })
+  it('checks a ball against it, spec by spec', () => {
+    expect(matches(ionMax, ideal(heavy))).toEqual({ cover: true, rg: true, differential: true, core: true })
+    expect(matches(concept, ideal(heavy))).toMatchObject({ cover: true, rg: false, differential: false })
+    expect(matches(urethane, ideal(sheet(35, 5)))).toMatchObject({ cover: true, rg: true, differential: true })
+  })
+})
+
+describe('how fast it breaks down', () => {
+  const pace = (s: OilSheet) => patternPlay(s, 'left').pace
+  it('less oil goes faster, and so does a short pattern', () => {
+    expect([sheet(42, 6, 5), sheet(42, 8, 9), sheet(42, 10, 12)].map((s) => pace({ ...s, reverse: s.forward, perBoard: 25 }))).toEqual(['fast', 'steady', 'slow'])
+    expect(pace({ ...sheet(35, 9, 7), reverse: sheet(35, 9, 7).forward, perBoard: 25 })).toBe('fast')
+  })
+  it('mostly forward oil goes faster', () => {
+    expect(pace(sheet(42, 8, 9))).toBe('fast')
+  })
+  it('a fast one packs more weaker balls', () => {
+    const bagFor = (s: OilSheet) => pick(s, 4)
+    const even = { ...sheet(42, 8, 9), perBoard: 25, reverse: sheet(42, 8, 9).forward }
+    expect(bagFor(sheet(42, 8, 9)).weaker.length).toBeGreaterThanOrEqual(bagFor(even).weaker.length)
   })
 })

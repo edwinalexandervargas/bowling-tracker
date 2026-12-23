@@ -3,7 +3,7 @@ import { Link } from 'react-router'
 import { useGameStore } from '../store/gameStore'
 import { ballName } from '../arsenal/ballLabel'
 import { formatLayout } from '../arsenal/formatLayout'
-import { coverOf, patternPlay, type PatternPlay, type Pick, type Picks } from '../oil/ballPicks'
+import { coverOf, idealSpecs, matches, patternPlay, type IdealSpecs, type PatternPlay, type Pick, type Picks, type Strength } from '../oil/ballPicks'
 import { lineZones, oilEdge, shapeName, type Line, type Stage, type Zone } from '../oil/lines'
 import { closestEvent, closestPlay, coachTip, FLAT_TIP } from '../oil/proPlays'
 import type { Level, OilSheet } from '../types'
@@ -11,19 +11,24 @@ import { Card, SectionTitle } from './ui'
 import { StatTile } from './StatTile'
 
 const LENGTH: Record<PatternPlay['length'], string> = {
-  short: 'Short oil. Play further out and straight. Calls for urethane or a smooth ball with a weak core.',
-  medium: 'Medium length. Room for some angle. Calls for a benchmark: medium cover, medium core.',
-  long: 'Long oil. Little lane is left to hook back, so play inside and straighter. Calls for a strong cover and core.',
+  short: 'Short oil. Play further out and straight. Moves the choice toward smooth balls.',
+  medium: 'Medium length. Room for some angle.',
+  long: 'Long oil. Little lane is left to hook back, so play inside and straighter.',
 }
 const VOLUME: Record<PatternPlay['volume'], string> = {
-  light: 'Light volume. Calls for pearls or polish, and lower differential.',
-  medium: 'Medium volume. Calls for a medium cover and core.',
-  heavy: 'Heavy volume. Calls for a strong, dull cover and high differential.',
+  light: 'Light volume. Friction comes early, so it takes less ball.',
+  medium: 'Medium volume. Takes a benchmark ball.',
+  heavy: 'Heavy volume. Takes a ball with more hook to get through it.',
 }
 const SHAPE: Record<PatternPlay['shape'], string> = {
   flat: 'Flat. The outside gives little help on a miss, so smoother balls come first.',
   'some help': 'Some help. A small miss outside still has a chance to come back.',
   forgiving: 'Forgiving. Misses outside find friction and come back.',
+}
+const PACE: Record<PatternPlay['pace'], [string, string]> = {
+  fast: ['Fast', 'Breaks down fast. Expect to move or change balls early, so more weaker balls come along.'],
+  steady: ['Steady', 'Breaks down at a normal pace.'],
+  slow: ['Slow', 'Breaks down slowly. Your first ball should last longer.'],
 }
 const COVER = { solid: 'Solid', hybrid: 'Hybrid', pearl: 'Pearl', urethane: 'Urethane' }
 const KIND = { weak: 'Weak', medium: 'Medium', strong: 'Strong' }
@@ -65,8 +70,11 @@ export function HowToPlay({ sheet, picks, picked, line, ballSpeed, stage, onPick
           <Fact value={`${play.feet} ft`}>{LENGTH[play.length]}</Fact>
           <Fact value={`${play.ml} mL`}>{VOLUME[play.volume]}</Fact>
           <Fact value={play.ratio === null ? 'Dry' : `${play.ratio}:1`}>{SHAPE[play.shape]}</Fact>
+          <Fact value={PACE[play.pace][0]}>{PACE[play.pace][1]}</Fact>
         </Card>
       </section>
+
+      <SpecCard ideal={idealSpecs(play, { revRate: profile?.revRate, ballSpeed })} picked={picked} />
 
       <section className="space-y-3">
         <SectionTitle>{picked ? `Where to play the ${ballName(picked.bag.ball, specs)}` : 'Where to play'}</SectionTitle>
@@ -122,6 +130,51 @@ export function HowToPlay({ sheet, picks, picked, line, ballSpeed, stage, onPick
         </p>
       </section>
     </>
+  )
+}
+
+const COVERS: Record<Strength, string> = {
+  weak: 'pearl, 3000 grit or finer',
+  medium: 'pearl at 2000 or rougher, or hybrid above 2000',
+  strong: 'solid, or hybrid at 2000 or rougher',
+}
+const RG: Record<Level, string> = { low: 'Low, up to 2.51', medium: 'Low to medium, up to 2.56', high: 'High, 2.57 and up' }
+const DIFF: Record<Level, string> = { low: 'low, up to .025', medium: 'medium, .026 to .046', high: 'high, .047 and up' }
+const sentence = (parts: string[]) => { const s = parts.join('; or '); return s[0].toUpperCase() + s.slice(1) }
+
+// The ball this oil asks for, as the numbers printed on one, next to the ball picked.
+function SpecCard({ ideal, picked }: { ideal: IdealSpecs; picked: Pick | null }) {
+  const specs = useGameStore((s) => s.ballSpecs)
+  const fits = picked && matches(picked.bag, ideal)
+  const { rg, differential } = picked?.bag.spec ?? {}
+  const rows = [
+    { label: 'Cover', ideal: ideal.urethane ? 'Urethane' : sentence(ideal.covers.map((c) => COVERS[c])), fits: fits?.cover, own: picked && `${COVER[coverOf(picked.bag)!]} ${picked.bag.ball.surface}` },
+    { label: 'RG', ideal: RG[ideal.rg], fits: fits?.rg, own: rg },
+    { label: 'Diff', ideal: sentence(ideal.differentials.map((d) => DIFF[d])), fits: fits?.differential, own: differential?.toFixed(3) },
+    { label: 'Core', ideal: ideal.asymmetrical ? 'Asymmetrical' : 'Symmetrical', fits: fits?.core, own: picked && (picked.category.asymmetrical ? 'Asymmetrical' : 'Symmetrical') },
+  ]
+  return (
+    <section>
+      <SectionTitle>The ideal ball for this oil</SectionTitle>
+      <Card className="p-4 text-sm">
+        <dl className="space-y-3">
+          {rows.map((r) => (
+            <div key={r.label} className="flex gap-3">
+              <dt className="w-12 shrink-0 font-medium text-accent">{r.label}</dt>
+              <dd>
+                {r.ideal}
+                {picked && (
+                  <span className={`block ${r.fits ? 'text-win' : 'text-muted'}`}>
+                    {r.fits ? '✓' : '✗'} {ballName(picked.bag.ball, specs)}: {r.own}
+                    <span className="sr-only">{r.fits ? ', fits' : ', does not fit'}</span>
+                  </span>
+                )}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      </Card>
+    </section>
   )
 }
 
