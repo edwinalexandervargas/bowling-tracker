@@ -5,6 +5,7 @@ import { answersFor, type Sign } from '../oil/gamePlan'
 import type { Line } from '../oil/lines'
 import { coachTip, FLAT_TIP } from '../oil/proPlays'
 import type { OilSheet } from '../types'
+import { Icon } from './Icon'
 import { Card, SectionTitle } from './ui'
 
 const SIGN: Record<Sign, { see: string; move: string }> = {
@@ -48,22 +49,28 @@ export function GamePlanCard({ sheet, inHand, brought, onPick, lineFor }: {
               <LineNumbers line={lineFor(inHand)} />
             </div>
             {answersFor(inHand, brought).map(({ sign, to, way }) => (
-              <div key={sign} className="space-y-2 p-4">
-                <p className="font-medium">{SIGN[sign].see}</p>
-                <p className="text-sm text-muted">{SIGN[sign].move}</p>
-                {to ? (
-                  <button type="button" onClick={() => onPick(to.bag.ball.id)}
-                    className="flex min-h-tap w-full items-center justify-between gap-3 rounded-lg bg-raised px-3 text-left text-sm transition active:bg-line">
-                    <span>
-                      <span className="text-accent"><span aria-hidden="true">{way === 'down' ? '↓' : '↑'} </span>Ball {way} to </span>
-                      <span className="font-semibold">{name(to)}</span>
-                    </span>
-                    <LineNumbers line={lineFor(to)} />
-                  </button>
-                ) : (
-                  <p className="text-sm text-muted">{sign === 'uneven' ? 'You’re on the smoothest ball for it. Hit the same board at the same speed.' : 'No ball you’re bringing does this better, so make the move.'}</p>
-                )}
-              </div>
+              // One open at a time (the shared name), and all closed again for a new ball
+              <details key={`${inHand.bag.ball.id}-${sign}`} name="ball-change" className="group">
+                <summary className="flex min-h-tap cursor-pointer list-none items-center justify-between gap-3 px-4 py-2 font-medium [&::-webkit-details-marker]:hidden">
+                  {SIGN[sign].see}
+                  <Icon name="back" className="h-4 w-4 shrink-0 -rotate-90 text-accent transition group-open:rotate-90" />
+                </summary>
+                <div className="space-y-2 px-4 pb-4">
+                  <p className="text-sm text-muted">{SIGN[sign].move}</p>
+                  {to ? (
+                    <button type="button" onClick={() => onPick(to.bag.ball.id)}
+                      className="flex min-h-tap w-full items-center justify-between gap-3 rounded-lg bg-raised px-3 text-left text-sm transition active:bg-line">
+                      <span>
+                        <span className="text-accent"><span aria-hidden="true">{way === 'down' ? '↓' : '↑'} </span>Ball {way} to </span>
+                        <span className="font-semibold">{name(to)}</span>
+                      </span>
+                      <LineNumbers line={lineFor(to)} />
+                    </button>
+                  ) : (
+                    <p className="text-sm text-muted">{sign === 'uneven' ? 'You’re on the smoothest ball for it. Hit the same board at the same speed.' : 'No ball you’re bringing does this better, so make the move.'}</p>
+                  )}
+                </div>
+              </details>
             ))}
           </Card>
         </section>

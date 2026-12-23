@@ -7,7 +7,6 @@ import { coverOf, idealSpecs, matches, patternPlay, type IdealSpecs, type Patter
 import { lineZones, type Line, type Stage, type Zone } from '../oil/lines'
 import type { Level, OilSheet } from '../types'
 import { broughtBalls } from '../oil/gamePlan'
-import { Icon } from './Icon'
 import { Card, SectionTitle } from './ui'
 import { StatTile } from './StatTile'
 
@@ -93,15 +92,6 @@ export function HowToPlay({ sheet, picks, picked, line, ballSpeed, stage, onPick
             {/* What to do with each one is in "Ball up, ball down"; this is only the bag */}
             <BallList balls={[...broughtBalls(picks)].sort((a, b) => b.hook - a.hook)} picked={picked} onPick={onPick}
               tagged={picks.start} tag={stage === 'fresh' || !picks.switched ? 'Starts' : 'Now'} />
-            {picks.rest.length > 0 && (
-              <details className="group">
-                <summary className="flex min-h-tap cursor-pointer list-none items-center justify-between rounded-xl bg-surface px-4 font-medium ring-1 ring-line [&::-webkit-details-marker]:hidden">
-                  Leave at home ({picks.rest.length})
-                  <Icon name="back" className="h-4 w-4 -rotate-90 text-accent transition group-open:rotate-90" />
-                </summary>
-                <div className="mt-2"><BallList balls={picks.rest} picked={picked} onPick={onPick} /></div>
-              </details>
-            )}
           </>
         ) : (
           <Card className="p-4 text-sm text-muted">
